@@ -1,0 +1,13 @@
+{
+  "name": "tailzap-tests",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test room.test.mjs"
+  },
+  "dependencies": {
+    "miniflare": "^5",
+    "playwright-core": "^1",
+    "ws": "^8"
+  }
+}

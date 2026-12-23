@@ -1,6 +1,6 @@
 /target
 /dist
-/node_modules
+node_modules
 /.wrangler
 crates/tz-signal/build
 .dev.vars
