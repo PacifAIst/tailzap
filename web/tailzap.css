@@ -94,7 +94,7 @@ main > section, .top, .tail, .frame, #call { display: none; }
 /* The two people */
 .frame { position: fixed; inset: 0; background: #000; overflow: hidden; }
 .frame video { display: block; width: 100%; height: 100%; object-fit: cover; }
-#them { position: absolute; inset: 0; opacity: 0; transition: opacity .35s; }
+#them { position: absolute; inset: 0; opacity: 0; transition: opacity .35s; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
 [data-stage="call"] #them { opacity: 1; }
 .dark { position: absolute; inset: 0; display: grid; place-items: center; background: var(--field); font-family: var(--pop); font-size: 24px; }
 .me {
@@ -113,6 +113,14 @@ main > section, .top, .tail, .frame, #call { display: none; }
 [data-swap="yes"][data-stage="call"] .me { top: 0; right: 0; width: 100%; height: 100%; border-radius: 0; box-shadow: none; }
 
 /* During the call */
+#fx { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1; border-radius: inherit; }
+.tray {
+  position: absolute; right: 78px; bottom: calc(var(--bottom) + 66px); z-index: 3; display: grid; grid-template-columns: repeat(4, 60px); gap: 6px;
+  padding: 10px; border-radius: 28px; background: rgb(0 0 0 / .5); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+}
+.tray button { width: 60px; height: 60px; border-radius: 20px; transition: transform .12s; }
+.tray button:active { transform: scale(.88); }
+.tray canvas { width: 100%; height: 100%; display: block; }
 .lock {
   position: absolute; left: 14px; top: var(--top); display: flex; align-items: center; gap: 8px; z-index: 2;
   padding: 4px 16px 4px 5px; border-radius: 99px; background: rgb(0 0 0 / .42); font-weight: 800; font-size: 16px;
@@ -159,10 +167,11 @@ main > section, .top, .tail, .frame, #call { display: none; }
 /* A phone held sideways: all tools in one row at the bottom */
 @media (max-height: 560px) and (orientation: landscape) {
   .tools { grid-auto-flow: column; gap: 10px; bottom: var(--bottom); }
-  .say { right: 206px; }
-  .frame:has(#flip:not([hidden])) .say { right: 270px; }
+  .say { right: 270px; }
+  .frame:has(#flip:not([hidden])) .say { right: 334px; }
   [data-stage="invite"] .me { height: 100% !important; }
   .words { right: 40%; }
+  .tray { right: 12px; grid-template-columns: repeat(8, 56px); }
 }
 
 /* The link sheet */

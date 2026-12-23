@@ -16,12 +16,13 @@ futures-util = { version = "0.3", default-features = false }
 js-sys = "0.3"
 qrcodegen = "1.8"
 tz-crypto.workspace = true
+tz-fx.workspace = true
 tz-wire.workspace = true
 wasm-bindgen = "0.2"
 wasm-bindgen-futures = "0.4"
 web-sys = { version = "0.3", features = [
-    "AddEventListenerOptions", "BinaryType", "Clipboard", "CloseEvent", "CssStyleDeclaration", "Document", "DomRect", "Element",
-    "Event", "EventTarget", "History", "HtmlButtonElement", "HtmlCollection", "HtmlDialogElement", "HtmlElement",
+    "AddEventListenerOptions", "BinaryType", "CanvasRenderingContext2d", "Clipboard", "CloseEvent", "CssStyleDeclaration", "Document", "DomRect", "Element",
+    "Event", "EventTarget", "History", "HtmlButtonElement", "HtmlCanvasElement", "HtmlCollection", "HtmlDialogElement", "HtmlElement",
     "HtmlInputElement", "HtmlVideoElement", "Location", "MediaDeviceInfo", "MediaDeviceKind", "MediaDevices",
     "MediaQueryList", "MediaStream", "MediaStreamConstraints", "MediaStreamTrack", "MessageEvent", "Navigator", "Node",
     "Performance", "PointerEvent", "RtcBundlePolicy", "RtcConfiguration", "RtcDataChannel", "RtcDataChannelInit", "RtcDataChannelState",

@@ -29,6 +29,7 @@
     <symbol id="i-end" viewBox="0 0 24 24"><path d="M3.200 14.800c-.900-1-.900-2.500.200-3.500 4.900-4.400 12.300-4.400 17.200 0 1.100 1 1.100 2.500.200 3.500l-.900 1c-.600.700-1.600.800-2.400.400l-2.300-1.300c-.700-.400-1-1.100-.900-1.900l.100-1.200c-1.600-.500-3.200-.500-4.800 0l.100 1.200c.100.800-.200 1.500-.900 1.900l-2.300 1.300c-.800.400-1.800.300-2.400-.400z"/></symbol>
     <symbol id="i-send" viewBox="0 0 24 24"><path d="M12 19V5M5.500 11.500 12 5l6.500 6.500"/></symbol>
     <symbol id="i-tune" viewBox="0 0 24 24"><path d="M4 7h8M18 7h2M4 17h2M12 17h8"/><circle cx="15" cy="7" r="2.600"/><circle cx="9" cy="17" r="2.600"/></symbol>
+    <symbol id="i-splash" viewBox="0 0 24 24"><path d="M10.500 4.500 12.600 9.900 18 12l-5.400 2.100-2.100 5.400-2.100-5.400L3 12l5.400-2.100zM18.500 3v4M16.500 5h4M19 17.500v3M17.500 19h3"/></symbol>
     <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
   </svg>
 
@@ -39,6 +40,8 @@
     <button id="me-box" class="me" type="button" data-do="swap" aria-label="Swap the two pictures">
       <video id="me" autoplay playsinline muted></video>
     </button>
+
+    <canvas id="fx" aria-hidden="true"></canvas>
 
     <section id="call" aria-label="Call">
       <button id="lock" class="lock" type="button" data-do="safety" aria-label="Private call. Show the security code">
@@ -52,11 +55,22 @@
       </button>
       <p id="call-note" class="note" role="status"></p>
       <ol id="words" class="words" aria-live="polite"></ol>
+      <div id="tray" class="tray" hidden>
+        <button type="button" data-do="splash-0" id="splash-0" aria-label="Red hearts"><canvas></canvas></button>
+        <button type="button" data-do="splash-1" id="splash-1" aria-label="Clapping hands"><canvas></canvas></button>
+        <button type="button" data-do="splash-2" id="splash-2" aria-label="OK"><canvas></canvas></button>
+        <button type="button" data-do="splash-3" id="splash-3" aria-label="Shining star"><canvas></canvas></button>
+        <button type="button" data-do="splash-4" id="splash-4" aria-label="Angry face"><canvas></canvas></button>
+        <button type="button" data-do="splash-5" id="splash-5" aria-label="Our icon"><canvas></canvas></button>
+        <button type="button" data-do="splash-6" id="splash-6" aria-label="Smile"><canvas></canvas></button>
+        <button type="button" data-do="splash-7" id="splash-7" aria-label="Goodbye"><canvas></canvas></button>
+      </div>
       <form id="say" class="say" autocomplete="off">
         <input id="say-text" maxlength="300" placeholder="Say something" aria-label="Message" enterkeyhint="send">
         <button class="round zap" type="submit" aria-label="Send"><svg><use href="#i-send"/></svg></button>
       </form>
       <div class="tools">
+        <button class="round zap" type="button" data-do="tray" id="splash" aria-expanded="false" aria-controls="tray" aria-label="Splashes"><svg><use href="#i-splash"/></svg></button>
         <button class="round" type="button" data-do="mic" id="mic" aria-pressed="false" aria-label="Mute"><svg><use href="#i-mic"/></svg></button>
         <button class="round" type="button" data-do="camera" id="camera" aria-pressed="false" aria-label="Turn camera off"><svg><use href="#i-camera"/></svg></button>
         <button class="round" type="button" data-do="flip" id="flip" aria-label="Use the other camera" hidden><svg><use href="#i-flip"/></svg></button>
@@ -180,7 +194,7 @@
   <dialog id="about" aria-labelledby="about-title">
     <h2 id="about-title">How private is it?</h2>
     <p>Picture, sound and messages go straight from your browser to theirs. They are locked twice: once by the browser, and once by tailzap with keys that are made to resist quantum computers too. Those keys change every two minutes.</p>
-    <p>The link holds the secret, so send it only to the person you want to see. Once you two are connected, nobody else can use it.</p>
+    <p>The link holds the secret, so send it only to the person you want to see. While you two are connected, nobody else can use it.</p>
     <p>Our server only helps the two browsers find each other. It sees that two devices asked for the same room, and their IP addresses. It keeps no log.</p>
     <p>As in any direct call, the other person’s browser learns your IP address. To hide it, use your own TURN server in the connection settings.</p>
     <p><a href="https://github.com/PacifAIst/tailzap" target="_blank" rel="noopener noreferrer">Read the source code</a></p>

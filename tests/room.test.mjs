@@ -132,11 +132,11 @@ test("only our own page may connect, and only with TLS 1.3", async () => {
   }
 });
 
-test("someone who lost the connection gives up the place after a minute", { skip: !process.env.SLOW }, async () => {
+test("someone who lost the connection gives up the place", { skip: !process.env.SLOW }, async () => {
   const room = name();
   const [a, b] = [await join(room), await join(room)];
   const alive = setInterval(() => a.send("ping"), 20_000);
-  await wait(65_000);
+  await wait(95_000);
   const c = await join(room);
   await settle();
   clearInterval(alive);

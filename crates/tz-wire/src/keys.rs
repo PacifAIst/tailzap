@@ -64,6 +64,9 @@ pub enum Report {
     Said(Vec<u8>),
     /// The other side does not hold the same keys. The call must end.
     Refused,
+    /// One second has passed. Browsers slow down the timers of pages in the background, but not
+    /// those of workers.
+    Second,
 }
 
 impl Order {
@@ -125,6 +128,7 @@ impl Report {
             Self::NewKey { number, code } => pack(6, &[&number.to_le_bytes(), code.as_bytes()]),
             Self::Said(message) => pack(7, &[message]),
             Self::Refused => pack(8, &[]),
+            Self::Second => pack(9, &[]),
         }
     }
 
@@ -153,6 +157,7 @@ impl Report {
             }
             7 => Self::Said(one_part(message)?),
             8 => nothing(message).map(|()| Self::Refused)?,
+            9 => nothing(message).map(|()| Self::Second)?,
             _ => return None,
         })
     }
@@ -205,6 +210,7 @@ mod tests {
             },
             Report::Said(bytes.clone()),
             Report::Refused,
+            Report::Second,
         ] {
             assert_eq!(Report::unpack(&report.pack()), Some(report));
         }

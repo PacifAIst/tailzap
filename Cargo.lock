@@ -1636,6 +1636,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "tz-fx"
+version = "0.1.0"
+dependencies = [
+ "js-sys",
+ "wasm-bindgen",
+ "web-sys",
+]
+
+[[package]]
 name = "tz-signal"
 version = "0.1.0"
 dependencies = [
@@ -1654,6 +1663,7 @@ dependencies = [
  "js-sys",
  "qrcodegen",
  "tz-crypto",
+ "tz-fx",
  "tz-wire",
  "wasm-bindgen",
  "wasm-bindgen-futures",

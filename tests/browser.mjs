@@ -35,7 +35,8 @@ export async function person(browser, url, { size = { width: 390, height: 844 },
   const page = await context.newPage();
   page.problems = [];
   page.on("console", (line) => {
-    if (["error", "warning"].includes(line.type())) page.problems.push(line.text());
+    // Computers without a graphics card talk a lot about their speed.
+    if (["error", "warning"].includes(line.type()) && !line.text().includes("GL Driver Message")) page.problems.push(line.text());
   });
   page.on("pageerror", (error) => page.problems.push(String(error)));
   if (before) await page.addInitScript(before);

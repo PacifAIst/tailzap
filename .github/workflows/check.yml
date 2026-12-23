@@ -1,0 +1,34 @@
+name: check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  rust:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: rustup toolchain install
+      - run: cargo fmt --all --check
+      - run: cargo clippy --workspace --exclude tz-signal --all-targets -- -D warnings
+      - run: cargo clippy --target wasm32-unknown-unknown -p tz-web -p tz-cipher -p tz-signal -- -D warnings
+      - run: cargo test --workspace --exclude tz-signal
+      - run: pip install kyber-py cryptography pynacl && python vectors/check.py
+
+  calls:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: rustup toolchain install
+      - run: cargo xtask build
+      - run: sudo apt-get update && sudo apt-get install --yes coturn
+      - run: npm ci
+        working-directory: tests
+      # Root, because the network tests build routers and cables.
+      - run: sudo --preserve-env=PATH npm test
+        working-directory: tests

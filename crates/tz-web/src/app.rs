@@ -22,6 +22,7 @@ use crate::media::{self, Media, Picture, Problem};
 use crate::over::Reason;
 use crate::server::{self, Server};
 use crate::settings::{self, Settings};
+use crate::splash::{self, Splashes};
 use crate::{qr, tail, turn};
 
 /// Where the link is kept until the tab is closed, so that reloading the page doesn't lose it.
@@ -48,6 +49,12 @@ const BYE: u8 = 1;
 const TEXT: u8 = 2;
 /// One more byte follows: 1 if the microphone is on, plus 2 if the camera is on.
 const SENSES: u8 = 3;
+/// One more byte follows: the number of the splash.
+const SPLASH: u8 = 4;
+/// Splashes from the other side that come faster than this are ignored.
+const SPLASH_MS: f64 = 150.0;
+/// Two taps within this time are one double tap.
+const DOUBLE_TAP_MS: f64 = 330.0;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Stage {
@@ -101,6 +108,9 @@ struct App {
     has_key: bool,
     /// Whether the other person's microphone is on.
     audible: bool,
+    /// The 3D figures, and when the other side sent the last one.
+    splashes: Option<Splashes>,
+    splashed: f64,
     muted: bool,
     dark: bool,
     front: bool,
@@ -178,20 +188,19 @@ fn listen(events: &Events) {
         send.send(Event::Do("settings-save".to_owned()));
     })
     .forever();
-    let send = events.clone();
-    Listener::new(&window(), "hashchange", move |_| send.send(Event::Address)).forever();
-    let send = events.clone();
-    Listener::new(&window(), "tailzap-second", move |_| {
-        send.send(Event::Second);
+    // Tap twice on the picture for hearts, once to close the tray.
+    let (send, last) = (events.clone(), std::cell::Cell::new(f64::MIN));
+    Listener::new(&by_id("them"), "pointerup", move |_| {
+        splash::show_tray(false);
+        if now() - last.replace(now()) < DOUBLE_TAP_MS {
+            last.set(f64::MIN);
+            send.send(Event::Do("splash-0".to_owned()));
+        }
     })
     .forever();
     let send = events.clone();
-    spawn_local(async move {
-        loop {
-            sleep(1_000).await;
-            send.send(Event::Second);
-        }
-    });
+    Listener::new(&window(), "hashchange", move |_| send.send(Event::Address)).forever();
+
     // A slip of the finger must not end a call.
     Listener::new(&window(), "beforeunload", |event| {
         let stage = document()
@@ -229,6 +238,8 @@ impl App {
             network: None,
             has_key: false,
             audible: true,
+            splashes: None,
+            splashed: 0.0,
             muted: false,
             dark: false,
             front: true,
@@ -240,7 +251,7 @@ impl App {
             Event::Do(name) => self.act(&name).await,
             Event::Typed(text) => self.type_text(text.trim()),
             Event::Address => self.arrive(),
-            Event::Second => self.second().await,
+
             Event::Media(answer) => self.has_media(answer),
             Event::Picture(answer) => self.has_picture(answer).await,
             Event::Keys(report) => self.report(report).await,
@@ -393,6 +404,13 @@ impl App {
                         "yes"
                     },
                 );
+            }
+            "tray" => splash::toggle_tray(),
+            name if name.starts_with("splash-") => {
+                if let Ok(number) = name["splash-".len()..].parse() {
+                    self.say(&[SPLASH, number]);
+                    self.splash(number);
+                }
             }
             "safety" => {
                 open_dialog("safety");
@@ -657,6 +675,7 @@ impl App {
             }
             Report::Said(message) => self.hear(&message),
             Report::Refused => self.end(Reason::Unsafe),
+            Report::Second => self.second().await,
         }
     }
 
@@ -688,6 +707,7 @@ impl App {
         self.go(Stage::Call);
         let _ = by_id::<HtmlVideoElement>("them").play();
         show("flip", is_touch());
+        self.splashes.get_or_insert_with(Splashes::new).prepare();
     }
 
     /// The browser refused something that should always work. In a call there is another chance a few
@@ -806,8 +826,18 @@ impl App {
                 self.audible = senses & 1 != 0;
                 self.note();
             }
+            Some((&SPLASH, &[number])) if now() - self.splashed > SPLASH_MS => {
+                self.splashed = now();
+                self.splash(number);
+            }
             // From a newer version of tailzap.
             _ => {}
+        }
+    }
+
+    fn splash(&self, number: u8) {
+        if let (Stage::Call, Some(splashes)) = (self.stage, &self.splashes) {
+            splashes.play(number);
         }
     }
 
@@ -948,6 +978,7 @@ impl App {
         set("progress", "data-step", "0");
         show("them-dark", false);
         page("swap", "no");
+        splash::show_tray(false);
         page("key", "");
         by_id::<Element>("words").set_inner_html("");
     }

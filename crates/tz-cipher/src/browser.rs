@@ -73,10 +73,11 @@ fn start() -> Result<(), JsValue> {
 
     let this = Rc::clone(&worker);
     let on_tick = Closure::<dyn Fn()>::new(move || {
-        let reports = this
+        let mut reports = this
             .cipher
             .borrow_mut()
             .tick(this.now(), &mut SystemEntropy);
+        reports.push(Report::Second);
         this.report(&reports);
     });
     worker

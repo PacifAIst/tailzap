@@ -108,18 +108,25 @@ pub fn start() {
         let stage = document()
             .body()
             .and_then(|body| body.get_attribute("data-stage"));
-        if !matches!(stage.as_deref(), Some("call" | "invite")) {
+        let visible = !matches!(stage.as_deref(), Some("call" | "invite"));
+        if visible {
             this.draw(now() / 1_000.0);
         }
-        this.ask();
+        this.ask(visible);
     }));
-    tail.ask();
+    tail.ask(true);
 }
 
 impl Tail {
-    fn ask(&self) {
+    /// Draws again with the next picture of the screen, or looks later if the tail is not visible.
+    fn ask(&self, visible: bool) {
         if let Some(next) = &*self.next.borrow() {
-            let _ = window().request_animation_frame(next.as_ref().unchecked_ref());
+            let next = next.as_ref().unchecked_ref();
+            let _ = if visible {
+                window().request_animation_frame(next)
+            } else {
+                window().set_timeout_with_callback_and_timeout_and_arguments_0(next, 500)
+            };
         }
     }
 

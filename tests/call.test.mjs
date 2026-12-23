@@ -114,6 +114,43 @@ test("messages arrive, and leave the browser sealed", async () => {
   await close(a, b);
 });
 
+test("splashes appear on both sides", async () => {
+  const a = await open();
+  const { b } = await meet(a, open);
+  await a.click("#splash");
+  await a.waitForTimeout(3_000);
+  /** How many pixels of the canvas over the picture are not empty. */
+  const painted = (page, id) =>
+    page.evaluate((id) => {
+      const from = document.querySelector(id);
+      const copy = Object.assign(document.createElement("canvas"), { width: 60, height: 120 });
+      const pen = copy.getContext("2d");
+      return new Promise((done) =>
+        requestAnimationFrame(() => {
+          pen.drawImage(from, 0, 0, 60, 120);
+          done(pen.getImageData(0, 0, 60, 120).data.filter((value, at) => at % 4 === 3 && value > 0).length);
+        }),
+      );
+    }, id);
+  for (let number = 0; number < 8; number++) {
+    assert.ok((await painted(a, `#splash-${number} canvas`)) > 300, `button ${number} has a picture`);
+    await a.click(`#splash-${number}`);
+    let most = [0, 0];
+    for (let look = 0; look < 6; look++) {
+      await a.waitForTimeout(180);
+      const now = await Promise.all([painted(a, "#fx"), painted(b, "#fx")]);
+      most = most.map((value, at) => Math.max(value, now[at]));
+    }
+    assert.ok(Math.min(...most) > 200, `splash ${number} painted ${most}`);
+    await a.waitForTimeout(1_600);
+  }
+  assert.deepEqual(await Promise.all([painted(a, "#fx"), painted(b, "#fx")]), [0, 0], "nothing stays behind");
+  await a.mouse.dblclick(60, 420);
+  await b.waitForTimeout(600);
+  assert.ok((await painted(b, "#fx")) > 200, "a double tap sends hearts");
+  await close(a, b);
+});
+
 test("without the key there is no picture", async () => {
   // This person's browser takes part in the call, but skips the decryption.
   const deaf = () => {

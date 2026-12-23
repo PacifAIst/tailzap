@@ -18,7 +18,7 @@ use worker::{
 
 /// Someone who has been silent for this long, although the page sends a ping every 20 seconds, has
 /// lost the connection and gives up the place.
-const SILENT_MS: f64 = 60_000.0;
+const SILENT_MS: f64 = 90_000.0;
 /// Rooms close after a day. The variable `ROOM_SECONDS` changes that.
 const DAY_SECONDS: u64 = 24 * 60 * 60;
 
