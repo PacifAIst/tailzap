@@ -138,6 +138,7 @@ The first byte is 0 for a key message and 1 for a sealed message. A message star
 | 1 | Goodbye |
 | 2 | Text in UTF-8 |
 | 3 | One byte: 1 if the microphone is on, plus 2 if the camera is on |
+| 4 | One byte: the number of a splash, 0 to 7 |
 
 Unknown kinds are ignored, so that newer versions can add some.
 

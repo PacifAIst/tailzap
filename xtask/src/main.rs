@@ -1,5 +1,6 @@
 //! Builds tailzap. `cargo xtask web` makes the page in `dist`, `cargo xtask server` the handshake
-//! server, and `cargo xtask build` both.
+//! server, and `cargo xtask build` both. `cargo xtask pack` also puts everything into `ready`, a
+//! folder that can go online without Rust.
 
 use std::error::Error;
 use std::path::{Path, PathBuf};
@@ -30,7 +31,10 @@ fn main() -> Result {
         Some("web") => web(root),
         Some("server") => server(root),
         Some("build") => web(root).and_then(|()| server(root)),
-        _ => Err("use: cargo xtask web | server | build".into()),
+        Some("pack") => web(root)
+            .and_then(|()| server(root))
+            .and_then(|()| pack(root)),
+        _ => Err("use: cargo xtask web | server | build | pack".into()),
     }
 }
 
@@ -94,6 +98,29 @@ fn server(root: &Path) -> Result {
     run(Command::new(tool)
         .arg("--release")
         .current_dir(root.join("crates/tz-signal")))
+}
+
+/// Everything that Cloudflare needs, already built.
+fn pack(root: &Path) -> Result {
+    let ready = root.join("ready");
+    if ready.exists() {
+        fs::remove_dir_all(&ready)?;
+    }
+    copy(&root.join("dist"), &ready.join("page"))?;
+    fs::create_dir_all(ready.join("server"))?;
+    for name in ["index.js", "index_bg.wasm"] {
+        fs::copy(
+            root.join("crates/tz-signal/build").join(name),
+            ready.join("server").join(name),
+        )?;
+    }
+    let settings = fs::read_to_string(root.join("wrangler.toml"))?
+        .replace("crates/tz-signal/build/", "server/")
+        .replace("directory = \"dist\"", "directory = \"page\"")
+        .replace("[build]\ncommand = \"cargo xtask build\"\n\n", "");
+    fs::write(ready.join("wrangler.toml"), settings)?;
+    println!("{}", ready.display());
+    Ok(())
 }
 
 fn run(command: &mut Command) -> Result {

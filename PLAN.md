@@ -1,6 +1,6 @@
 # tailzap: build plan
 
-**Status: plan, version 2, 23 December 2026. No product code yet.**
+**Status, 24 December 2026: steps 1 to 6 are built and tested on computers. Next come the face effects (step 7) and real phones (step 8).**
 
 A mini TikTok for two: one-to-one video chat in the browser, with 3D splashes and face effects. A opens the page and shares a link or QR code. B opens it and the video connects directly between them. There is nothing to install and no account. On top of WebRTC's own encryption we add a post-quantum layer whose keys change every 2 minutes.
 
@@ -26,6 +26,8 @@ A mini TikTok for two: one-to-one video chat in the browser, with 3D splashes an
 **We write the protocol, not the maths.** X25519 and ML-KEM come from existing libraries and are never hand-written.
 
 ## 2. Keys
+
+This is the idea. The exact bytes are in [docs/PROTOCOL.md](docs/PROTOCOL.md).
 
 ```
 S        32 random bytes, only in the link after '#'
@@ -53,12 +55,12 @@ root_n+1 = HKDF-SHA-512(salt = root_n, key = ss_mlkem | ss_x25519, info = "tailz
 - B switches after a valid ACK. A switches after DONE. The old key stays 10 s for late frames and is then erased.
 - Each epoch has separate keys per direction for audio, video and data.
 - No frame leaves before round 0 is complete. There is no mode without the post-quantum layer.
-- Reconnecting mixes in a key from the last epoch, so only the same two devices can come back.
+- Reconnecting needs the keys of the running call, so only the same two browsers can come back.
 - A 6-digit security code, as in PostQPN, lets both people check by voice that nobody is in between.
 
 ## 3. Frames
 
-`[clear bytes][ciphertext][tag 16][epoch 1][counter 4]`, 21 bytes extra per frame.
+`[clear bytes][ciphertext][tag 16][number of clear bytes 1][epoch 1][counter 4]`, 22 bytes extra per frame.
 
 - **Audio (Opus) and VP9 video:** every byte is encrypted. VP9 is the first choice.
 - **VP8 as fallback:** the first 10 bytes of key frames and 3 bytes of other frames stay readable. They reveal the frame type and picture size, not the picture.
@@ -84,7 +86,7 @@ root_n+1 = HKDF-SHA-512(salt = root_n, key = ss_mlkem | ss_x25519, info = "tailz
 
 - No files from other sites. A strict Content Security Policy allows only our own files and WebAssembly.
 - Only our page may use the camera and microphone, and other sites can't embed it.
-- In production, the `workers.dev` and preview addresses are switched off.
+- Preview addresses are switched off. With your own domain, switch off the `workers.dev` address too.
 - Every browser that can run tailzap supports TLS 1.3, so nobody is lost.
 
 ## 6. STUN pop-up and settings
@@ -126,20 +128,20 @@ One person filling in TURN is normally enough. If the other person's network blo
 
 | Splash | What happens |
 |---|---|
-| Red hearts | Glossy hearts float up and burst |
-| Clapping hands | Two hands clap three times, with sparks |
-| OK hand | A hand makes the OK sign and bounces |
-| Shining star | A gold star spins and throws light |
-| Angry face | A red face grows, steams and shakes the screen |
-| tailzap icon | Our icon flies across like lightning |
-| Smiley | A yellow smiley rolls in and winks |
-| Goodbye | A waving hand with "Bye!", then the hang-up button appears |
+| Red hearts | A big heart beats twice while small ones rise |
+| Clapping hands | Two hands clap five times, with stars |
+| OK hand | A hand turns, makes the OK sign and nods |
+| Shining star | A gold star spins, stops and shines |
+| Angry face | A red face swells and shakes until steam comes out |
+| tailzap icon | The tail swings up and its bolt strikes |
+| Smiley | A yellow smiley falls in, bounces and giggles |
+| Goodbye | A hand waves |
 
 - Only the splash number travels, so it is instant and sharp on both screens.
-- The models are our own designs, not copies of Apple, Google or TikTok ones.
-- Each has a short sound that can be muted. One splash per second per person at most.
-- Never more than 3 flashes per second, and a calm version when the phone asks for reduced motion.
-- We still need the icon. Proposal: a cat's tail that ends in a lightning bolt.
+- The figures are our own designs, not copies of Apple, Google or TikTok ones. The browser makes them from soft shapes when the call starts, so there are no model files.
+- Each has a short sound, made by the browser's synthesizer. One switch turns all of them off.
+- At most three splashes per second per person. For people who asked their device for less movement, the figures stand still.
+- The icon is a cat's tail that ends in a lightning bolt.
 
 **B) Twelve face effects that stay on**
 
@@ -161,40 +163,42 @@ One person filling in TURN is normally enough. If the other person's network blo
 ## 8. Repository
 
 ```
-crates/tz-crypto   key rounds, rotation, frames. No network, no clock
-crates/tz-web      camera, WebRTC, QR, pop-up, settings, workers (WebAssembly)
-crates/tz-fx       3D drawing with WebGL2: splashes and accessories
-crates/tz-face     face tracking
+crates/tz-crypto   the protocol: keys, rounds, frames. No network, no clock
+crates/tz-cipher   the browser worker that holds the keys
+crates/tz-web      the page: camera, WebRTC, QR, pop-up, settings, sounds
+crates/tz-fx       3D drawing with WebGL2: splashes, later accessories
 crates/tz-signal   Cloudflare Worker and room
-web/               index.html, style.css, icon, sounds, models
-vectors/           test vectors
+crates/tz-wire     what these parts say to each other
+crates/tz-face     face tracking (step 7)
+web/               index.html, tailzap.css, icon, fonts
+xtask/             the build
+vectors/           test values, and a second implementation in Python
+tests/             whole calls in real browsers and between separate networks
 ```
 
-Main crates: `libcrux-ml-kem` 0.0.13 (its core code is formally verified), `x25519-dalek` 3.0, `chacha20poly1305` 0.11, `hkdf` 0.13, `sha2` 0.11, `zeroize` 1.9, `wasm-bindgen`, `web-sys` 0.3 (needs the `web_sys_unstable_apis` flag for frame encryption), `worker` 0.9, `qrcodegen` 1.8, `tract-tflite` 0.23. Needs Rust 1.91 or newer.
+Main crates: `libcrux-ml-kem` 0.0.13 (its core code is formally verified), `x25519-dalek` 3.0, `chacha20poly1305` 0.11, `hkdf` 0.13, `sha2` 0.11, `zeroize` 1.9, `wasm-bindgen`, `web-sys` 0.3 (needs the `web_sys_unstable_apis` flag for frame encryption), `worker` 0.9, `qrcodegen` 1.8, `tract-tflite` 0.23. Built with Rust 1.97.
 
 ## 9. Build order
 
-| Step | Build | Done when |
-|---|---|---|
-| 1 | `tz-crypto` | Rotation, wrong link, tampering and late-frame tests pass. ML-KEM-1024 matches the NIST vectors and a second library |
-| 2 | `tz-signal` | Two clients swap sealed messages, a third is refused, a room expires, a TLS 1.2 client is refused |
-| 3 | First call: link, QR, STUN, encrypted frames | Two computers on different networks hold a call. A wrong link shows a clear error |
-| 4 | Rotation and reconnect | A 30-minute call rotates every 2 minutes without a freeze and survives a switch from Wi-Fi to mobile data |
-| 5 | STUN pop-up, TURN fields, test button, relay only | The tick is remembered. A call works with direct connections blocked |
-| 6 | Look, 8 splashes, floating text | Both screens show the same splash. 50 splashes in a row don't freeze the call |
-| 7 | 12 face effects | Items stay in place when the head turns. At least 24 pictures per second on a mid-range phone |
-| 8 | Phones, page hardening, README, SECURITY.md, deploy | Works on iPhone Safari and Android Chrome. VP9 battery use is measured against VP8 |
+| Step | Build | Done when | State |
+|---|---|---|---|
+| 1 | `tz-crypto` | Rotation, wrong link, tampering and late-frame tests pass. ML-KEM-1024 matches the NIST vectors and a second library | Done |
+| 2 | `tz-signal` | Two clients swap sealed messages, a third is refused, a room expires, a TLS 1.2 client is refused | Done, in Cloudflare's runtime on one computer |
+| 3 | First call: link, QR, STUN, encrypted frames | Two computers on different networks hold a call. A wrong link shows a clear error | Done, between two networks behind routers in a lab |
+| 4 | Rotation and reconnect | A 30-minute call rotates every 2 minutes without a freeze and survives a switch from Wi-Fi to mobile data | Done |
+| 5 | STUN pop-up, TURN fields, test button, relay only | The tick is remembered. A call works with direct connections blocked | Done |
+| 6 | Look, 8 splashes, floating text | Both screens show the same splash. 50 splashes in a row don't freeze the call | Done |
+| 7 | 12 face effects | Items stay in place when the head turns. At least 24 pictures per second on a mid-range phone | Next |
+| 8 | Phones, page hardening, README, SECURITY.md, deploy | Works on iPhone Safari and Android Chrome. VP9 battery use is measured against VP8 | Open: phones, first deploy, battery |
 
 Later: file transfer, screen sharing, more effects, saving a short clip if both people agree.
 
 ## 10. Small things that will bite
 
-- On a phone, switching to WhatsApp to send the link can pause A's page. It must rejoin the room by itself.
-- Some apps open links in their own browser without camera access. Detect it and say "open in Safari or Chrome".
+- On a phone, switching to WhatsApp to send the link can pause A's page. It takes its place in the room again when A comes back. Built, but still to be tried on phones.
+- Some apps open links in their own browser without camera access. The page then says "open it in Safari or Chrome" and offers the link to copy. Built, but still to be tried on phones.
 - With TLS 1.3 only, check that WhatsApp still shows a preview of the link.
-- Read the secret from the address bar, then remove it.
-- Run the 2-minute timer inside the worker, so a background tab can't delay it.
-- "TikTok" describes the idea for us only. The name and logo never appear in the product or its ads.
+- "TikTok" describes the idea for us only. The name and logo never appear in the product.
 
 ## 11. Limits to state openly
 
@@ -203,25 +207,29 @@ Later: file transfer, screen sharing, more effects, saving a short clip if both 
 - Users must trust the code the page serves. Open source helps, but can't prove what a server sends.
 - Not audited.
 
-## 12. Already tested (throwaway prototype, 23 December 2026)
+## 12. Test results
 
-Two pages in Chrome 159 on one machine, with a 720p test camera. Keys rotated every 2 s instead of every 120 s.
+On one Linux server without a graphics card, 24 December 2026. Chromium 159 with a made-up camera at 720p, unless noted.
 
 | Test | Result |
 |---|---|
-| 60 s of VP8 video, 29 rotations | No freeze, no lost frame |
-| 40 s of VP9 video, 19 rotations | No freeze, no lost frame |
-| VP8 with 3% packet loss and 40 to 60 ms delay each way | 3 runs of 60 s: one freeze of 0.25 s with rotation, two without. Every frame that arrived was decrypted |
-| One rotation | About 8 ms locally, 0.2 to 0.3 s on the bad network (worst 1.6 s) |
-| Encrypting or decrypting one frame | About 0.03 to 0.04 ms |
-| Encryption code size | 113 KB compressed |
-| Wrong link secret | Key exchange fails and no picture appears |
-| TURN filled in on one side only | Call connects through the relay |
-| VP8 with every byte encrypted | Browser mistakes about half the frames for key frames, hence section 3 |
+| Call of 31 minutes | 16 keys, 37,186 frames each way, no freeze, nothing lost, memory stays at 3 MB |
+| Two homes behind routers, STUN only | Connected 0.4 s after the second person joins |
+| Wi-Fi to mobile data in the middle of a call | Picture back after 5.6 to 6.2 s, same security code |
+| Router unplugged and plugged in again | Picture back 1.3 to 7.1 s after plugging in |
+| Networks that block direct calls | Explained after 30 s. A TURN server on one side is enough |
+| 50 splashes in 16 s | No freeze |
+| Firefox 162 with Chromium 159, both ways round | Works, VP9, same code, DTLS 1.3 |
+| Browser that skips the decryption | Gets every frame, shows none |
+| Recorded call, recomputed in Python from the protocol text | Same bytes |
+| Size of the page's programs | 280 KB compressed in total |
+
+From the prototype, for step 7:
+
+| Test | Result |
+|---|---|
 | A simple drawing over the camera, switched on and off 10 times mid-call | No freeze, no lost frame |
-| DTLS version between the two pages | 1.3 |
 | Face models in Rust | Same numbers as Google's engine on a test pattern (largest difference 0.0001) |
 | Face models in WebAssembly, on a server processor | 12 ms to follow a face, 8 ms to find one. 3.4 MB compressed with the models, before trimming |
-| Rust room Worker | Compiles. Not yet run on Cloudflare |
 
-Not tested yet: real phones, Firefox, Safari, two different networks, real faces, and any 3D drawing.
+Not tested yet: Safari, real phones, real cameras and faces, and a live address on Cloudflare.

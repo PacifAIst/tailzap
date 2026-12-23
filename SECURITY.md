@@ -5,7 +5,7 @@ tailzap is young, and nobody outside the project has reviewed it. Please don't b
 ## Report a problem
 
 Please don't open a public issue. Use **Security > Report a vulnerability** on GitHub, which only the
-maintainers can read. You get an answer within a week.
+maintainers can read.
 
 ## What is protected, and how
 

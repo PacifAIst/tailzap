@@ -1,5 +1,6 @@
 /target
 /dist
+/ready
 node_modules
 /.wrangler
 crates/tz-signal/build
