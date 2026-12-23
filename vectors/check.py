@@ -60,7 +60,7 @@ class Keys:
         self.counters[stream] = counter + 1
         nonce = bytes(8) + number(counter, 4)
         sealed = ChaCha20Poly1305(key).encrypt(nonce, text[clear:], text[:clear])
-        return text[:clear] + sealed + bytes([self.n % 256]) + number(counter, 4)
+        return text[:clear] + sealed + bytes([clear, self.n % 256]) + number(counter, 4)
 
 
 def same(name, mine, theirs):

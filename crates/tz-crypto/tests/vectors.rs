@@ -73,7 +73,7 @@ fn the_protocol_has_not_changed() {
                 "from": "a", "stream": kind, "key": number, "clear": 3,
                 "plain": hex(&plain), "sealed": hex(&sealed),
             }));
-            b.open(now, stream, 3, &mut sealed).unwrap();
+            b.open(now, stream, &mut sealed).unwrap();
             assert_eq!(sealed, plain);
         }
     }

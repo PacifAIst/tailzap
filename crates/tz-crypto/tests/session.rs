@@ -70,7 +70,7 @@ fn sealed(from: &mut Session, now: u64, stream: Stream, text: &[u8]) -> Vec<u8> 
 
 fn opened(to: &mut Session, now: u64, stream: Stream, frame: &[u8]) -> Result<Vec<u8>, Error> {
     let mut frame = frame.to_vec();
-    to.open(now, stream, 3, &mut frame).map(|()| frame)
+    to.open(now, stream, &mut frame).map(|()| frame)
 }
 
 #[test]
@@ -293,8 +293,9 @@ fn changed_repeated_and_misdirected_frames_are_refused() {
         "not back to the sender"
     );
     let mut other_split = frame.clone();
+    other_split[frame.len() - 6] = 4;
     assert!(
-        b.open(0, Stream::Video, 4, &mut other_split).is_err(),
+        opened(&mut b, 0, Stream::Video, &other_split).is_err(),
         "other clear bytes"
     );
     assert!(opened(&mut b, 0, Stream::Video, &frame).is_ok());
@@ -466,11 +467,11 @@ fn links_survive_copying_and_notice_mistakes() {
 proptest! {
     /// Whatever arrives, nothing crashes and nothing gets accepted.
     #[test]
-    fn noise_is_refused(noise in proptest::collection::vec(any::<u8>(), 0..2_000), clear in 0..40_usize) {
+    fn noise_is_refused(noise in proptest::collection::vec(any::<u8>(), 0..2_000)) {
         let (mut a, mut b, mut rng) = call();
         for side in [&mut a, &mut b] {
             for stream in STREAMS {
-                prop_assert!(side.open(0, stream, clear, &mut noise.clone()).is_err());
+                prop_assert!(side.open(0, stream, &mut noise.clone()).is_err());
             }
             prop_assert!(side.receive(0, &noise, &mut rng).is_err());
             prop_assert!(side.open_signal(0, &noise).is_err());
@@ -483,12 +484,12 @@ proptest! {
 
     /// Any frame with any number of clear bytes comes out as it went in.
     #[test]
-    fn any_frame_survives(frame in proptest::collection::vec(any::<u8>(), 0..5_000), clear in 0..40_usize) {
+    fn any_frame_survives(frame in proptest::collection::vec(any::<u8>(), 0..5_000), clear: u8) {
         let (mut a, mut b, _) = call();
         let mut copy = frame.clone();
         a.seal(0, Stream::Video, clear, &mut copy).unwrap();
         prop_assert_eq!(copy.len(), frame.len() + OVERHEAD);
-        b.open(0, Stream::Video, clear, &mut copy).unwrap();
+        b.open(0, Stream::Video, &mut copy).unwrap();
         prop_assert_eq!(copy, frame);
     }
 }

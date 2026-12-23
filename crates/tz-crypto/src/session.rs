@@ -374,7 +374,7 @@ impl Session {
         &mut self,
         now: u64,
         stream: Stream,
-        clear: usize,
+        clear: u8,
         frame: &mut Vec<u8>,
     ) -> Result<(), Error> {
         let stop = self.timers.stop;
@@ -386,36 +386,24 @@ impl Session {
         }
     }
 
-    /// Checks and decrypts a frame in place. `clear` must be the same as for sealing.
+    /// Checks and decrypts a frame in place.
     ///
     /// # Errors
     ///
     /// Fails for frames that were changed, repeated or sealed with a key that is gone. The content
     /// of `frame` is useless then.
-    pub fn open(
-        &mut self,
-        now: u64,
-        stream: Stream,
-        clear: usize,
-        frame: &mut Vec<u8>,
-    ) -> Result<(), Error> {
-        self.open_stream(now, stream as usize, clear, frame)
+    pub fn open(&mut self, now: u64, stream: Stream, frame: &mut Vec<u8>) -> Result<(), Error> {
+        self.open_stream(now, stream as usize, frame)
     }
 
-    fn open_stream(
-        &mut self,
-        now: u64,
-        stream: usize,
-        clear: usize,
-        frame: &mut Vec<u8>,
-    ) -> Result<(), Error> {
+    fn open_stream(&mut self, now: u64, stream: usize, frame: &mut Vec<u8>) -> Result<(), Error> {
         let mark = mark_of(frame)?;
         // B only seals with the new key after A's proof, so the first such frame completes the
         // round for A.
         if let (Role::A, Round::Agreed(next)) = (self.role, &mut self.round)
             && next.epoch.mark() == mark
         {
-            next.epoch.open(stream, clear, frame)?;
+            next.epoch.open(stream, frame)?;
             self.complete(now);
             return Ok(());
         }
@@ -428,11 +416,11 @@ impl Session {
         if let Some(epoch) = self.current.as_mut().filter(|epoch| epoch.mark() == mark) {
             // Key rounds go on after the stop. They are the only way to get a new key.
             if age < limit || stream == ROUND {
-                return epoch.open(stream, clear, frame);
+                return epoch.open(stream, frame);
             }
         }
         match self.previous.as_mut().filter(|epoch| epoch.mark() == mark) {
-            Some(epoch) if age < self.timers.keep => epoch.open(stream, clear, frame),
+            Some(epoch) if age < self.timers.keep => epoch.open(stream, frame),
             _ => Err(Error::NoKey),
         }
     }
@@ -523,7 +511,7 @@ impl Session {
             return Err(Error::Untrusted);
         }
         if self.current.is_some() || agreed {
-            self.open_stream(now, ROUND, 0, &mut message)?;
+            self.open_stream(now, ROUND, &mut message)?;
         }
         Ok(message)
     }

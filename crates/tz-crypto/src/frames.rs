@@ -1,7 +1,7 @@
 //! Encrypts audio frames, video frames and data messages with the keys of one epoch.
 //!
 //! ```text
-//! [clear bytes][ciphertext][tag 16][epoch 1][counter 4]
+//! [clear bytes][ciphertext][tag 16][number of clear bytes 1][epoch 1][counter 4]
 //! ```
 
 use chacha20poly1305::aead::{AeadInOut, KeyInit};
@@ -14,7 +14,7 @@ const TAG: usize = 16;
 const COUNTER: usize = 4;
 
 /// The bytes that encryption adds to a frame.
-pub const OVERHEAD: usize = TAG + 1 + COUNTER;
+pub const OVERHEAD: usize = TAG + 1 + 1 + COUNTER;
 
 /// What a frame carries. Each kind has its own key in each direction.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -68,46 +68,46 @@ impl Epoch {
     pub(crate) fn seal(
         &mut self,
         stream: usize,
-        clear: usize,
+        clear: u8,
         frame: &mut Vec<u8>,
     ) -> Result<(), Error> {
         let mark = self.mark();
         let (cipher, counter) = &mut self.tx[stream];
         let now = *counter;
         *counter = now.checked_add(1).ok_or(Error::NoKey)?;
-        let clear = clear.min(frame.len());
-        let (header, body) = frame.split_at_mut(clear);
+        // A frame that is shorter than its clear part stays readable as a whole.
+        let clear = clear.min(u8::try_from(frame.len()).unwrap_or(u8::MAX));
+        let (header, body) = frame.split_at_mut(clear.into());
         let tag = cipher
             .encrypt_inout_detached(&nonce(now), header, body.into())
             .map_err(|_| Error::Malformed)?;
         frame.extend_from_slice(&tag);
-        frame.push(mark);
+        frame.extend_from_slice(&[clear, mark]);
         frame.extend_from_slice(&now.to_le_bytes());
         Ok(())
     }
 
     /// Checks and decrypts `frame` in place. On an error its content is useless and must be
     /// dropped.
-    pub(crate) fn open(
-        &mut self,
-        stream: usize,
-        clear: usize,
-        frame: &mut Vec<u8>,
-    ) -> Result<(), Error> {
+    pub(crate) fn open(&mut self, stream: usize, frame: &mut Vec<u8>) -> Result<(), Error> {
         let body = frame.len().checked_sub(OVERHEAD).ok_or(Error::Malformed)?;
         let tag: [u8; TAG] = frame[body..body + TAG]
             .try_into()
             .map_err(|_| Error::Malformed)?;
-        let counter: [u8; COUNTER] = frame[body + TAG + 1..]
+        let counter: [u8; COUNTER] = frame[body + TAG + 2..]
             .try_into()
             .map_err(|_| Error::Malformed)?;
         let counter = u32::from_le_bytes(counter);
+        let clear = usize::from(frame[body + TAG]);
+        if clear > body {
+            return Err(Error::Malformed);
+        }
         let (cipher, window) = &mut self.rx[stream];
         if window.seen(counter) {
             return Err(Error::Replayed);
         }
         frame.truncate(body);
-        let (header, body) = frame.split_at_mut(clear.min(body));
+        let (header, body) = frame.split_at_mut(clear);
         cipher
             .decrypt_inout_detached(&nonce(counter), header, body.into(), &Tag::from(tag))
             .map_err(|_| Error::Undecryptable)?;
