@@ -11,6 +11,7 @@ repository = "https://github.com/PacifAIst/tailzap"
 
 [workspace.dependencies]
 tz-crypto = { path = "crates/tz-crypto" }
+tz-cipher = { path = "crates/tz-cipher" }
 tz-room = { path = "crates/tz-room" }
 
 [workspace.lints.rust]

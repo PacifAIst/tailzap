@@ -1,0 +1,40 @@
+[package]
+name = "tz-cipher"
+description = "The part of tailzap that holds the keys, in a browser worker of its own"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+tz-crypto.workspace = true
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+# The random numbers of the browser.
+getrandom = { version = "0.4", features = ["wasm_js"] }
+js-sys = "0.3"
+wasm-bindgen = "0.2"
+web-sys = { version = "0.3", features = [
+    "DedicatedWorkerGlobalScope",
+    "MessageEvent",
+    "Performance",
+    "ReadableStream",
+    "RtcEncodedAudioFrame",
+    "RtcEncodedVideoFrame",
+    "RtcEncodedVideoFrameType",
+    "RtcRtpScriptTransformer",
+    "RtcTransformEvent",
+    "TransformStream",
+    "TransformStreamDefaultController",
+    "WritableStream",
+] }
+
+[dev-dependencies]
+proptest = "1.12"
+
+[lints]
+workspace = true
