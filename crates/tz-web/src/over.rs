@@ -19,6 +19,7 @@ pub enum Reason {
     NoServer,
     NoKeys,
     NoHttps,
+    InsideApp,
     NoCamera(Problem),
 }
 
@@ -111,24 +112,13 @@ impl Reason {
                 ("Reload", "reload"),
                 None,
             ),
-            Self::NoCamera(Problem::Blocked) => (
-                "tailzap can’t see you yet.",
-                "Your browser blocks the camera or the microphone for this site. Allow both in the site settings, then try again.",
-                RETRY,
-                Some(HOME),
+            Self::InsideApp => (
+                "Open this in your browser.",
+                "You opened the link inside another app, and that app can’t use your camera. Open the link in Safari, Chrome or Firefox instead.",
+                ("Copy the link", "copy-invitation"),
+                None,
             ),
-            Self::NoCamera(Problem::Missing) => (
-                "No camera or microphone here.",
-                "Connect one of them, then try again.",
-                RETRY,
-                Some(HOME),
-            ),
-            Self::NoCamera(Problem::Busy) => (
-                "Another program is using your camera.",
-                "Close that program, then try again.",
-                RETRY,
-                Some(HOME),
-            ),
+            Self::NoCamera(problem) => camera_words(problem),
         }
     }
 
@@ -145,4 +135,22 @@ impl Reason {
         page("stage", "over");
         let _ = by_id::<web_sys::HtmlElement>("over-first").focus();
     }
+}
+
+fn camera_words(problem: Problem) -> (&'static str, &'static str, Button, Option<Button>) {
+    let (title, text) = match problem {
+        Problem::Blocked => (
+            "tailzap can’t see you yet.",
+            "Your browser blocks the camera or the microphone for this site. Allow both in the site settings, then try again. If you opened the link inside another app, open it in Safari or Chrome instead.",
+        ),
+        Problem::Missing => (
+            "No camera or microphone here.",
+            "Connect one of them, then try again.",
+        ),
+        Problem::Busy => (
+            "Another program is using your camera.",
+            "Close that program, then try again.",
+        ),
+    };
+    (title, text, RETRY, Some(HOME))
 }

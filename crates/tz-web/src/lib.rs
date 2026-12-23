@@ -13,6 +13,7 @@ mod over;
 mod qr;
 mod server;
 mod settings;
+mod sound;
 mod splash;
 mod tail;
 mod turn;

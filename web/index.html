@@ -10,6 +10,7 @@
   <meta name="referrer" content="no-referrer">
   <meta name="theme-color" content="#2b3cff">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icon-180.png">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="preload" href="fonts/mochiy-pop-one.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="tailzap.css">
@@ -30,6 +31,8 @@
     <symbol id="i-send" viewBox="0 0 24 24"><path d="M12 19V5M5.500 11.500 12 5l6.500 6.500"/></symbol>
     <symbol id="i-tune" viewBox="0 0 24 24"><path d="M4 7h8M18 7h2M4 17h2M12 17h8"/><circle cx="15" cy="7" r="2.600"/><circle cx="9" cy="17" r="2.600"/></symbol>
     <symbol id="i-splash" viewBox="0 0 24 24"><path d="M10.500 4.500 12.600 9.900 18 12l-5.400 2.100-2.100 5.400-2.100-5.400L3 12l5.400-2.100zM18.500 3v4M16.500 5h4M19 17.500v3M17.500 19h3"/></symbol>
+    <symbol id="i-sound" viewBox="0 0 24 24"><path d="M4 9.500v5h3.500l4.500 4v-13l-4.500 4zM15.500 9.500a3.500 3.500 0 0 1 0 5M18 7a7.500 7.500 0 0 1 0 10"/></symbol>
+    <symbol id="i-sound-off" viewBox="0 0 24 24"><path d="M4 9.500v5h3.500l4.500 4v-13l-4.500 4zM16 9.500l5 5M21 9.500l-5 5"/></symbol>
     <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
   </svg>
 
@@ -64,6 +67,7 @@
         <button type="button" data-do="splash-5" id="splash-5" aria-label="Our icon"><canvas></canvas></button>
         <button type="button" data-do="splash-6" id="splash-6" aria-label="Smile"><canvas></canvas></button>
         <button type="button" data-do="splash-7" id="splash-7" aria-label="Goodbye"><canvas></canvas></button>
+        <button type="button" data-do="hush" id="hush" class="hush" aria-pressed="false" aria-label="Turn splash sounds off"><svg><use href="#i-sound"/></svg> Sounds</button>
       </div>
       <form id="say" class="say" autocomplete="off">
         <input id="say-text" maxlength="300" placeholder="Say something" aria-label="Message" enterkeyhint="send">

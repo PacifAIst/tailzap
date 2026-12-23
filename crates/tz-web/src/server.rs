@@ -51,7 +51,8 @@ impl Server {
         let url = format!("{scheme}://{}{}", place.host()?, room::path(room, device));
         let socket = WebSocket::new(&url)?;
         socket.set_binary_type(BinaryType::Arraybuffer);
-        let heard = Rc::new(Cell::new(now()));
+        let since = now();
+        let heard = Rc::new(Cell::new(since));
 
         let (send, last) = (events.clone(), Rc::clone(&heard));
         let on_message = Listener::new(&socket, "message", move |event| {
@@ -81,8 +82,9 @@ impl Server {
         Ok(Self {
             socket,
             _listeners: listeners,
-            since: now(),
-            pinged: now(),
+            since,
+            // As if an answer had just come, so that the first ping leaves in 20 seconds.
+            pinged: since,
             heard,
         })
     }

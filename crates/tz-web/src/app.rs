@@ -51,10 +51,12 @@ const TEXT: u8 = 2;
 const SENSES: u8 = 3;
 /// One more byte follows: the number of the splash.
 const SPLASH: u8 = 4;
-/// Splashes from the other side that come faster than this are ignored.
-const SPLASH_MS: f64 = 150.0;
+/// Splashes that come faster than this are ignored, on both sides.
+const SPLASH_MS: f64 = 300.0;
 /// Two taps within this time are one double tap.
 const DOUBLE_TAP_MS: f64 = 330.0;
+/// Phones may cut the connections of a page that was in the background for longer than this.
+const AWAY_MS: f64 = 10_000.0;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Stage {
@@ -108,9 +110,12 @@ struct App {
     has_key: bool,
     /// Whether the other person's microphone is on.
     audible: bool,
-    /// The 3D figures, and when the other side sent the last one.
+    /// The 3D figures, and when this side and the other one sent the last one.
     splashes: Option<Splashes>,
     splashed: f64,
+    surprised: f64,
+    /// Splashes make no sound.
+    quiet: bool,
     muted: bool,
     dark: bool,
     front: bool,
@@ -132,6 +137,10 @@ pub async fn run() {
     listen(&events);
     let mut app = App::new(events, keys);
     app.arrive();
+    // The browsers inside some apps have no camera at all.
+    if !has(&window().navigator(), "mediaDevices") {
+        app.end(Reason::InsideApp);
+    }
 
     // Nothing can happen before the encryption runs. Taps wait until then.
     let mut early = Vec::new();
@@ -158,7 +167,12 @@ fn supported() -> bool {
         "HTMLDialogElement",
     ]
     .iter()
-    .all(|name| js_sys::Reflect::has(&window(), &(*name).into()).unwrap_or_default())
+    .all(|name| has(&window(), name))
+}
+
+/// Whether an object of the browser has something of this name.
+fn has(object: &JsValue, name: &str) -> bool {
+    js_sys::Reflect::get(object, &name.into()).is_ok_and(|value| !value.is_undefined())
 }
 
 /// Turns taps, keys and changes of the page into events.
@@ -201,6 +215,15 @@ fn listen(events: &Events) {
     let send = events.clone();
     Listener::new(&window(), "hashchange", move |_| send.send(Event::Address)).forever();
 
+    let (send, left) = (events.clone(), std::cell::Cell::new(0.0));
+    Listener::new(&document(), "visibilitychange", move |_| {
+        if document().hidden() {
+            left.set(now());
+        } else {
+            send.send(Event::Back(now() - left.get()));
+        }
+    })
+    .forever();
     // A slip of the finger must not end a call.
     Listener::new(&window(), "beforeunload", |event| {
         let stage = document()
@@ -240,6 +263,8 @@ impl App {
             audible: true,
             splashes: None,
             splashed: 0.0,
+            surprised: 0.0,
+            quiet: settings::is_quiet(),
             muted: false,
             dark: false,
             front: true,
@@ -251,6 +276,11 @@ impl App {
             Event::Do(name) => self.act(&name).await,
             Event::Typed(text) => self.type_text(text.trim()),
             Event::Address => self.arrive(),
+            Event::Back(away) => {
+                if away > AWAY_MS && self.server.is_some() {
+                    self.connect();
+                }
+            }
 
             Event::Media(answer) => self.has_media(answer),
             Event::Picture(answer) => self.has_picture(answer).await,
@@ -375,6 +405,10 @@ impl App {
             "join" | "again" => self.enter(),
             "copy" => self.copy().await,
             "share" => self.share().await,
+            "copy-invitation" => {
+                let _ = wait(window().navigator().clipboard().write_text(&self.address())).await;
+                set_text("over-first", "Copied");
+            }
             "leave" | "home" => {
                 self.leave();
                 self.forget_link();
@@ -385,32 +419,6 @@ impl App {
                 // The goodbye needs a moment to leave.
                 sleep(200).await;
                 self.end(Reason::Ended);
-            }
-            "mic" => self.mute(!self.muted),
-            "camera" => self.darken(!self.dark).await,
-            "flip" if !self.dark => {
-                self.front = !self.front;
-                self.want_picture().await;
-            }
-            "swap" => {
-                let swapped = document()
-                    .body()
-                    .and_then(|body| body.get_attribute("data-swap"));
-                page(
-                    "swap",
-                    if swapped.as_deref() == Some("yes") {
-                        "no"
-                    } else {
-                        "yes"
-                    },
-                );
-            }
-            "tray" => splash::toggle_tray(),
-            name if name.starts_with("splash-") => {
-                if let Ok(number) = name["splash-".len()..].parse() {
-                    self.say(&[SPLASH, number]);
-                    self.splash(number);
-                }
             }
             "safety" => {
                 open_dialog("safety");
@@ -442,6 +450,45 @@ impl App {
             "close" => close_dialogs(),
             "reload" => {
                 let _ = window().location().reload();
+            }
+            _ => self.act_in_call(name).await,
+        }
+    }
+
+    async fn act_in_call(&mut self, name: &str) {
+        match name {
+            "mic" => self.mute(!self.muted),
+            "camera" => self.darken(!self.dark).await,
+            "flip" if !self.dark => {
+                self.front = !self.front;
+                self.want_picture().await;
+            }
+            "swap" => {
+                let swapped = document()
+                    .body()
+                    .and_then(|body| body.get_attribute("data-swap"));
+                page(
+                    "swap",
+                    if swapped.as_deref() == Some("yes") {
+                        "no"
+                    } else {
+                        "yes"
+                    },
+                );
+            }
+            "tray" => splash::toggle_tray(),
+            "hush" => {
+                self.quiet = !self.quiet;
+                settings::keep_quiet(self.quiet);
+                self.show_quiet();
+            }
+            name if name.starts_with("splash-") => {
+                let number = name["splash-".len()..].parse();
+                if let (Ok(number), true) = (number, now() - self.splashed > SPLASH_MS) {
+                    self.splashed = now();
+                    self.say(&[SPLASH, number]);
+                    self.splash(number);
+                }
             }
             _ => {}
         }
@@ -501,8 +548,7 @@ impl App {
                 set("qr", "viewBox", &format!("0 0 {size} {size}"));
                 by_id::<Element>("qr").set_inner_html(&format!("<path d=\"{path}\"/>"));
             }
-            let shares = js_sys::Reflect::has(&window().navigator(), &"share".into());
-            show("share", shares.unwrap_or_default() && is_touch());
+            show("share", has(&window().navigator(), "share") && is_touch());
         }
         if self.media.is_some() {
             return self.connect();
@@ -707,6 +753,7 @@ impl App {
         self.go(Stage::Call);
         let _ = by_id::<HtmlVideoElement>("them").play();
         show("flip", is_touch());
+        self.show_quiet();
         self.splashes.get_or_insert_with(Splashes::new).prepare();
     }
 
@@ -826,8 +873,8 @@ impl App {
                 self.audible = senses & 1 != 0;
                 self.note();
             }
-            Some((&SPLASH, &[number])) if now() - self.splashed > SPLASH_MS => {
-                self.splashed = now();
+            Some((&SPLASH, &[number])) if now() - self.surprised > SPLASH_MS => {
+                self.surprised = now();
                 self.splash(number);
             }
             // From a newer version of tailzap.
@@ -837,8 +884,21 @@ impl App {
 
     fn splash(&self, number: u8) {
         if let (Stage::Call, Some(splashes)) = (self.stage, &self.splashes) {
-            splashes.play(number);
+            splashes.play(number, self.quiet);
         }
+    }
+
+    fn show_quiet(&self) {
+        press(
+            "hush",
+            self.quiet,
+            "i-sound",
+            if self.quiet {
+                "Turn splash sounds on"
+            } else {
+                "Turn splash sounds off"
+            },
+        );
     }
 
     fn type_text(&self, text: &str) {
@@ -1059,7 +1119,7 @@ fn is_touch() -> bool {
 
 /// Keeps the screen of a phone on during the call. It ends by itself when the page is hidden.
 fn stay_awake() {
-    if js_sys::Reflect::has(&window().navigator(), &"wakeLock".into()).unwrap_or_default() {
+    if has(&window().navigator(), "wakeLock") {
         let lock = window()
             .navigator()
             .wake_lock()

@@ -47,7 +47,7 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
   background: rgb(0 0 0 / .42); color: #fff; backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
   transition: transform .12s, background-color .15s;
 }
-.round svg { width: 27px; height: 27px; fill: none; stroke: currentColor; stroke-width: 2.3; stroke-linecap: round; stroke-linejoin: round; }
+:is(.round, .hush) svg { width: 27px; height: 27px; fill: none; stroke: currentColor; stroke-width: 2.3; stroke-linecap: round; stroke-linejoin: round; }
 .round[aria-pressed="true"] { background: #fff; color: #000; }
 .round.clear { background: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
 .round.zap { background: var(--zap); color: #000; }
@@ -69,7 +69,7 @@ main > section, .top, .tail, .frame, #call { display: none; }
 }
 .top > * { pointer-events: auto; }
 .name { font-family: var(--pop); font-size: 27px; }
-.tail { position: fixed; right: -58px; bottom: 0; height: min(53dvh, 150vw); width: auto; pointer-events: none; overflow: visible; }
+.tail { position: fixed; right: -22px; bottom: 0; height: min(53dvh, 150vw); width: auto; pointer-events: none; overflow: visible; }
 .tail .fur, .tail .rings { fill: none; stroke: var(--fur); stroke-width: 70; stroke-linecap: round; }
 .tail .rings { stroke: var(--ring); stroke-linecap: butt; stroke-dasharray: 26 54; stroke-dashoffset: -30; }
 .tail .tip path { fill: var(--zap); stroke: var(--zap); stroke-width: 12; stroke-linejoin: round; }
@@ -121,6 +121,8 @@ main > section, .top, .tail, .frame, #call { display: none; }
 .tray button { width: 60px; height: 60px; border-radius: 20px; transition: transform .12s; }
 .tray button:active { transform: scale(.88); }
 .tray canvas { width: 100%; height: 100%; display: block; }
+.tray .hush { grid-column: 1 / -1; width: auto; height: 42px; display: flex; align-items: center; justify-content: center; gap: 8px; font-weight: 800; font-size: 16px; }
+.tray .hush[aria-pressed="true"] { color: rgb(255 255 255 / .7); }
 .lock {
   position: absolute; left: 14px; top: var(--top); display: flex; align-items: center; gap: 8px; z-index: 2;
   padding: 4px 16px 4px 5px; border-radius: 99px; background: rgb(0 0 0 / .42); font-weight: 800; font-size: 16px;

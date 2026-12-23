@@ -16,7 +16,7 @@ after(async () => {
 
 /** Keeps hold of the browser objects that the page creates, so that a test can look at them. */
 const spy = () => {
-  window.seen = { calls: [], sockets: [], sent: [] };
+  window.seen = { calls: [], sockets: [], sent: [], notes: 0 };
   const Call = window.RTCPeerConnection;
   window.RTCPeerConnection = class extends Call {
     constructor(...options) {
@@ -35,6 +35,11 @@ const spy = () => {
       super.send(data);
     }
   };
+  const start = OscillatorNode.prototype.start;
+  AudioScheduledSourceNode.prototype.start = AudioBufferSourceNode.prototype.start = function (...when) {
+    window.seen.notes++;
+    return start.apply(this, when);
+  };
   const send = RTCDataChannel.prototype.send;
   RTCDataChannel.prototype.send = function (data) {
     window.seen.sent.push(new TextDecoder("latin1").decode(data));
@@ -42,7 +47,7 @@ const spy = () => {
   };
 };
 
-const open = (link, before = spy) => person(browser, link ?? server.url, { before });
+const open = (link, before = spy, more = {}) => person(browser, link ?? server.url, { before, ...more });
 const close = (...pages) => Promise.all(pages.map((page) => page.context().close()));
 
 /** What has arrived from the other person. */
@@ -114,24 +119,28 @@ test("messages arrive, and leave the browser sealed", async () => {
   await close(a, b);
 });
 
+/** A small copy of a canvas, as numbers. */
+const picture = (page, id) =>
+  page.evaluate((id) => {
+    const from = document.querySelector(id);
+    const copy = Object.assign(document.createElement("canvas"), { width: 60, height: 120 });
+    const pen = copy.getContext("2d");
+    return new Promise((done) =>
+      requestAnimationFrame(() => {
+        pen.drawImage(from, 0, 0, 60, 120);
+        done([...pen.getImageData(0, 0, 60, 120).data]);
+      }),
+    );
+  }, id);
+
+/** How many of its points are not empty. */
+const painted = async (page, id) => (await picture(page, id)).filter((value, at) => at % 4 === 3 && value > 0).length;
+
 test("splashes appear on both sides", async () => {
   const a = await open();
   const { b } = await meet(a, open);
   await a.click("#splash");
   await a.waitForTimeout(3_000);
-  /** How many pixels of the canvas over the picture are not empty. */
-  const painted = (page, id) =>
-    page.evaluate((id) => {
-      const from = document.querySelector(id);
-      const copy = Object.assign(document.createElement("canvas"), { width: 60, height: 120 });
-      const pen = copy.getContext("2d");
-      return new Promise((done) =>
-        requestAnimationFrame(() => {
-          pen.drawImage(from, 0, 0, 60, 120);
-          done(pen.getImageData(0, 0, 60, 120).data.filter((value, at) => at % 4 === 3 && value > 0).length);
-        }),
-      );
-    }, id);
   for (let number = 0; number < 8; number++) {
     assert.ok((await painted(a, `#splash-${number} canvas`)) > 300, `button ${number} has a picture`);
     await a.click(`#splash-${number}`);
@@ -148,6 +157,66 @@ test("splashes appear on both sides", async () => {
   await a.mouse.dblclick(60, 420);
   await b.waitForTimeout(600);
   assert.ok((await painted(b, "#fx")) > 200, "a double tap sends hearts");
+  await close(a, b);
+});
+
+test("splashes make a sound, until someone doesn't want them to", async () => {
+  const a = await open();
+  const { b } = await meet(a, open);
+  const notes = (page) => page.evaluate(() => window.seen.notes);
+  await a.click("#splash");
+  await a.click("#splash-1");
+  await b.waitForFunction(() => window.seen.notes === 5);
+  assert.equal(await notes(a), 5, "five claps");
+  await b.click("#splash");
+  await b.click("#hush");
+  assert.equal(await b.getAttribute("#hush", "aria-label"), "Turn splash sounds on");
+  await a.waitForTimeout(400);
+  await a.click("#splash-2");
+  await b.waitForTimeout(600);
+  assert.deepEqual([await notes(a), await notes(b)], [7, 5], "silent on one side only");
+  // The next call remembers it.
+  assert.equal(await b.evaluate(() => localStorage.getItem("tailzap.quiet")), "1");
+  await close(a, b);
+});
+
+test("fifty splashes in a row don't stop the picture", async () => {
+  const a = await open();
+  const { b } = await meet(a, open);
+  await a.click("#splash");
+  await a.waitForTimeout(3_000);
+  const freezes = () =>
+    b.evaluate(async () => {
+      const stats = [...(await window.seen.calls.at(-1).getStats()).values()];
+      return stats.find((entry) => entry.type === "inbound-rtp" && entry.kind === "video").freezeCount;
+    });
+  const before = await freezes();
+  let most = 0;
+  for (let count = 0; count < 50; count++) {
+    await a.evaluate((number) => document.querySelector(`#splash-${number}`).click(), count % 8);
+    await a.waitForTimeout(310);
+    if (count % 5 === 0) most = Math.max(most, await painted(b, "#fx"));
+  }
+  assert.ok(most > 200, "they were seen");
+  assert.equal(await freezes(), before);
+  await a.waitForTimeout(3_000);
+  assert.equal(await painted(b, "#fx"), 0);
+  await flowing(a, b);
+  await close(a, b);
+});
+
+test("people who asked for less movement get splashes that stand still", async () => {
+  const a = await open();
+  const { b } = await meet(a, (link) => open(link, spy, { calm: true }));
+  await a.click("#splash");
+  await a.waitForTimeout(3_000);
+  await a.click("#splash-3");
+  await b.waitForTimeout(700);
+  const looks = async () => Promise.all([a, b].map((page) => picture(page, "#fx")));
+  const [first, second] = [await looks(), await looks()];
+  assert.ok(first[1].some((value) => value > 0), "the star is there");
+  assert.deepEqual(first[1], second[1], "it stands still");
+  assert.notDeepEqual(first[0], second[0], "for the other person it moves");
   await close(a, b);
 });
 
@@ -253,6 +322,58 @@ test("damaged links and blocked cameras are explained", async () => {
   await until(shy, "over");
   assert.equal(await shy.textContent("#over-title"), "tailzap can’t see you yet.");
   await close(cut, shy);
+});
+
+test("a link that opens inside another app says what to do", async () => {
+  const inside = () => Object.defineProperty(Navigator.prototype, "mediaDevices", { get: () => undefined });
+  const a = await open();
+  await a.click("[data-do=start]");
+  await a.click("[data-do=direct-ok]");
+  await a.waitForFunction(() => document.querySelector("#link").value.includes("#"));
+  const link = await a.inputValue("#link");
+  const b = await open(link, inside);
+  await until(b, "over");
+  assert.equal(await b.textContent("#over-title"), "Open this in your browser.");
+  await b.click("#over-first");
+  await b.waitForFunction(() => document.querySelector("#over-first").textContent === "Copied");
+  assert.equal(await b.evaluate(() => navigator.clipboard.readText()), link);
+  await close(a, b);
+});
+
+test("a page that slept in the background takes its place again", async () => {
+  // A phone puts the page to sleep while its owner sends the link in another app.
+  const drowsy = () => {
+    window.asleep = false;
+    Object.defineProperty(Document.prototype, "hidden", { get: () => window.asleep });
+  };
+  const sleep = (page, asleep) =>
+    page.evaluate((asleep) => {
+      window.asleep = asleep;
+      document.dispatchEvent(new Event("visibilitychange"));
+    }, asleep);
+  const a = await open(server.url, `(${spy})();(${drowsy})();`);
+  await a.click("[data-do=start]");
+  await a.click("[data-do=direct-ok]");
+  await a.waitForFunction(() => document.querySelector("#link").value.includes("#"));
+  const sockets = () => a.evaluate(() => window.seen.sockets.length);
+  await a.waitForFunction(() => window.seen.sockets.at(-1)?.readyState === 1);
+  const before = await sockets();
+  await sleep(a, true);
+  await a.waitForTimeout(500);
+  await sleep(a, false);
+  await a.waitForTimeout(500);
+  assert.equal(await sockets(), before, "a short look at something else changes nothing");
+  await sleep(a, true);
+  // Long enough for a ping, and for giving up if no answer came.
+  await a.waitForTimeout(33_000);
+  assert.equal(await sockets(), before, "waiting needs only one connection");
+  await sleep(a, false);
+  await a.waitForFunction((before) => window.seen.sockets.length === before + 1, before);
+  const b = await open(await a.inputValue("#link"));
+  await b.click("[data-do=join]");
+  await Promise.all([until(a, "call"), until(b, "call")]);
+  await flowing(a, b);
+  await close(a, b);
 });
 
 test("networks that block direct calls are explained", async () => {

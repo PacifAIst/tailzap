@@ -8,6 +8,7 @@ use crate::dom::{by_id, window};
 const STUN: &str = "stun:stun.cloudflare.com:3478";
 const PLACE: &str = "tailzap.settings";
 const SKIP: &str = "tailzap.skip-notice";
+const QUIET: &str = "tailzap.quiet";
 
 /// How this browser finds a way to the other one.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -176,14 +177,35 @@ fn object(entries: &[(&str, wasm_bindgen::JsValue)]) -> Object {
 
 /// Whether the note about direct calls has been ticked away on this device.
 pub fn notice_skipped() -> bool {
-    local()
-        .and_then(|place| place.get_item(SKIP).ok()?)
-        .is_some()
+    is_ticked(SKIP)
 }
 
 pub fn skip_notice() {
+    tick(SKIP, true);
+}
+
+/// Whether splashes make no sound.
+pub fn is_quiet() -> bool {
+    is_ticked(QUIET)
+}
+
+pub fn keep_quiet(quiet: bool) {
+    tick(QUIET, quiet);
+}
+
+fn is_ticked(name: &str) -> bool {
+    local()
+        .and_then(|place| place.get_item(name).ok()?)
+        .is_some()
+}
+
+fn tick(name: &str, on: bool) {
     if let Some(place) = local() {
-        let _ = place.set_item(SKIP, "1");
+        let _ = if on {
+            place.set_item(name, "1")
+        } else {
+            place.remove_item(name)
+        };
     }
 }
 

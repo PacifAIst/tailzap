@@ -8,13 +8,15 @@ use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::spawn_local;
 use web_sys::{CanvasRenderingContext2d, Element, HtmlCanvasElement};
 
-use crate::dom::{Result, by_id, document, now, sleep, window};
+use crate::dom::{Result, by_id, document, is_calm, now, sleep, window};
+use crate::sound::Speaker;
 
 /// Sharp enough for every screen.
 const BUTTON: u32 = 144;
 
 struct Show {
     stage: RefCell<Stage>,
+    speaker: Option<Speaker>,
     /// Whether the next picture has been asked for.
     running: RefCell<bool>,
     next: RefCell<Option<Closure<dyn Fn()>>>,
@@ -47,8 +49,11 @@ impl Splashes {
         });
     }
 
-    pub fn play(&self, number: u8) {
+    pub fn play(&self, number: u8, quiet: bool) {
         if let (Some(show), Some(splash)) = (&self.0, Splash::from_number(number)) {
+            if let (Some(speaker), false) = (&show.speaker, quiet) {
+                let _ = speaker.play(splash);
+            }
             show.stage.borrow_mut().play(splash, now());
             show.run();
         }
@@ -57,9 +62,10 @@ impl Splashes {
 
 impl Show {
     fn new() -> Result<Rc<Self>> {
-        let stage = RefCell::new(Stage::new(by_id("fx"))?);
+        let stage = RefCell::new(Stage::new(by_id("fx"), is_calm())?);
         let show = Rc::new(Self {
             stage,
+            speaker: Speaker::new().ok(),
             running: RefCell::new(false),
             next: RefCell::new(None),
         });
@@ -70,6 +76,8 @@ impl Show {
             *show.running.borrow_mut() = more;
             if more {
                 show.ask();
+            } else if let Some(speaker) = &show.speaker {
+                speaker.rest();
             }
         }));
         Ok(show)

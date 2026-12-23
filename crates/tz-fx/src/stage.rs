@@ -68,15 +68,17 @@ pub struct Stage {
     glow: Option<WebGlUniformLocation>,
     figures: Vec<(Figure, Vec<Drawn>)>,
     playing: Vec<(Splash, f64)>,
+    /// For people who asked their device for less movement: every figure stands still.
+    calm: bool,
 }
 
 impl Stage {
-    /// Prepares a canvas.
+    /// Prepares a canvas. With `calm`, figures appear without moving.
     ///
     /// # Errors
     ///
     /// Fails if the browser has no WebGL 2.
-    pub fn new(canvas: HtmlCanvasElement) -> Result<Self, JsValue> {
+    pub fn new(canvas: HtmlCanvasElement, calm: bool) -> Result<Self, JsValue> {
         let options = WebGlContextAttributes::new();
         options.set_antialias(true);
         options.set_premultiplied_alpha(true);
@@ -111,6 +113,7 @@ impl Stage {
             glow,
             figures: Vec::new(),
             playing: Vec::new(),
+            calm,
         })
     }
 
@@ -179,7 +182,12 @@ impl Stage {
         self.clear();
         let playing = self.playing.clone();
         for (splash, start) in playing {
-            self.actors(splash, seconds(now - start), 1.0)?;
+            let t = if self.calm {
+                moment(splash).0
+            } else {
+                seconds(now - start)
+            };
+            self.actors(splash, t, 1.0)?;
         }
         self.playing
             .retain(|(_, start)| seconds(now - start) < SECONDS);
@@ -195,17 +203,8 @@ impl Stage {
         self.canvas.set_width(size);
         self.canvas.set_height(size);
         self.clear();
-        let (moment, closer) = match splash {
-            Splash::Hearts => (0.3, 2.3),
-            Splash::Clap => (0.43, 1.4),
-            Splash::Fine => (0.8, 1.45),
-            Splash::Star => (0.95, 1.9),
-            Splash::Angry => (0.6, 2.3),
-            Splash::Zap => (0.72, 1.35),
-            Splash::Smile => (1.35, 1.75),
-            Splash::Bye => (0.62, 1.3),
-        };
-        self.actors(splash, moment, closer)?;
+        let (t, closer) = moment(splash);
+        self.actors(splash, t, closer)?;
         Ok(&self.canvas)
     }
 
@@ -259,6 +258,20 @@ impl Stage {
         gl.viewport(0, 0, gl.drawing_buffer_width(), gl.drawing_buffer_height());
         gl.clear_color(0.0, 0.0, 0.0, 0.0);
         gl.clear(Gl::COLOR_BUFFER_BIT | Gl::DEPTH_BUFFER_BIT);
+    }
+}
+
+/// The moment of a splash that says best what it is, and how close to look at it.
+fn moment(splash: Splash) -> (f32, f32) {
+    match splash {
+        Splash::Hearts => (0.3, 2.3),
+        Splash::Clap => (0.43, 1.4),
+        Splash::Fine => (0.8, 1.45),
+        Splash::Star => (0.95, 1.9),
+        Splash::Angry => (0.6, 2.3),
+        Splash::Zap => (0.72, 1.35),
+        Splash::Smile => (1.35, 1.75),
+        Splash::Bye => (0.62, 1.3),
     }
 }
 

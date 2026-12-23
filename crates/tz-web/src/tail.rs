@@ -8,7 +8,7 @@ use std::rc::Rc;
 use wasm_bindgen::prelude::*;
 use web_sys::{Element, PointerEvent};
 
-use crate::dom::{Listener, by_id, document, now, window};
+use crate::dom::{Listener, by_id, document, is_calm, now, window};
 
 /// The picture is 400 by 800 units.
 const ROOT: (f64, f64) = (262.0, 880.0);
@@ -86,11 +86,7 @@ pub fn start() {
         next: RefCell::new(None),
     });
     tail.draw(0.0);
-    let calm = window()
-        .match_media("(prefers-reduced-motion: reduce)")
-        .ok()
-        .flatten();
-    if calm.is_some_and(|query| query.matches()) {
+    if is_calm() {
         return;
     }
     let this = Rc::clone(&tail);

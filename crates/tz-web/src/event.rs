@@ -16,6 +16,8 @@ pub enum Event {
     Typed(String),
     /// Another link was opened in this tab.
     Address,
+    /// The person has come back to this tab after this many milliseconds.
+    Back(f64),
 
     /// The browser has answered whether tailzap may use camera and microphone.
     Media(Result<Media, Problem>),

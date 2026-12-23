@@ -96,6 +96,12 @@ impl Drop for Listener {
     }
 }
 
+/// Whether the person has asked their device for less movement.
+pub fn is_calm() -> bool {
+    let query = window().match_media("(prefers-reduced-motion: reduce)");
+    query.ok().flatten().is_some_and(|query| query.matches())
+}
+
 /// Waits for a browser function to finish.
 pub async fn wait(promise: Promise) -> Result<JsValue> {
     JsFuture::from(promise).await
