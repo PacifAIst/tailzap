@@ -1,0 +1,41 @@
+[package]
+name = "tz-web"
+description = "The page of tailzap"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+futures-channel = "0.3"
+futures-util = { version = "0.3", default-features = false }
+js-sys = "0.3"
+qrcodegen = "1.8"
+tz-crypto.workspace = true
+tz-wire.workspace = true
+wasm-bindgen = "0.2"
+wasm-bindgen-futures = "0.4"
+web-sys = { version = "0.3", features = [
+    "AddEventListenerOptions", "BinaryType", "Clipboard", "CloseEvent", "CssStyleDeclaration", "Document", "DomRect", "Element",
+    "Event", "EventTarget", "History", "HtmlButtonElement", "HtmlCollection", "HtmlDialogElement", "HtmlElement",
+    "HtmlInputElement", "HtmlVideoElement", "Location", "MediaDeviceInfo", "MediaDeviceKind", "MediaDevices",
+    "MediaQueryList", "MediaStream", "MediaStreamConstraints", "MediaStreamTrack", "MessageEvent", "Navigator", "Node",
+    "Performance", "PointerEvent", "RtcBundlePolicy", "RtcConfiguration", "RtcDataChannel", "RtcDataChannelInit", "RtcDataChannelState",
+    "RtcDataChannelType", "RtcIceCandidate", "RtcIceCandidateInit", "RtcIceTransportPolicy", "RtcOfferOptions",
+    "RtcPeerConnection", "RtcPeerConnectionIceEvent", "RtcPeerConnectionState", "RtcRtpCapabilities",
+    "RtcRtpReceiver", "RtcRtpScriptTransform", "RtcRtpSender", "RtcRtpTransceiver", "RtcRtpTransceiverDirection",
+    "RtcRtpTransceiverInit", "RtcSdpType", "RtcSessionDescription", "RtcSessionDescriptionInit", "RtcSignalingState",
+    "RtcTrackEvent", "ShareData", "Storage", "SubmitEvent", "WakeLock", "WakeLockSentinel", "WakeLockType",
+    "WebSocket", "Window", "Worker", "WorkerOptions", "WorkerType", "console",
+] }
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+# The random numbers of the browser.
+getrandom = { version = "0.4", features = ["wasm_js"] }
+
+[lints]
+workspace = true

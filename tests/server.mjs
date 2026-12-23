@@ -4,8 +4,9 @@ import { fileURLToPath } from "node:url";
 
 const at = (path) => fileURLToPath(new URL(`../${path}`, import.meta.url));
 
-export async function serve({ port = 0, tls = "TLSv1.3", vars = {}, page = false } = {}) {
+export async function serve({ host = "127.0.0.1", port = 0, tls = "TLSv1.3", vars = {}, page = false } = {}) {
   const options = convertV4MiniflareOptions({
+    host,
     port,
     modulesRoot: at("crates/tz-signal/build"),
     modules: [

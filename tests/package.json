@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test room.test.mjs"
+    "test": "node --test --test-force-exit room.test.mjs call.test.mjs network.test.mjs"
   },
   "dependencies": {
     "miniflare": "^5",

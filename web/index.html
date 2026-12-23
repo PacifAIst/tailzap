@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>tailzap: video calls for two</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+  <meta name="description" content="Send a link. They tap it. You see each other. No app, no account, and nobody in between.">
+  <meta property="og:title" content="Join my video call on tailzap">
+  <meta property="og:description" content="Tap the link and we see each other. No app, no account.">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#2b3cff">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="preload" href="fonts/mochiy-pop-one.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="tailzap.css">
+  <link rel="modulepreload" href="tz_web.js">
+  <script type="module" src="start.js"></script>
+</head>
+
+<!-- data-stage says which part of the page shows: loading, home, join, invite, call, over or old. -->
+<body data-stage="loading">
+
+  <svg class="icons" aria-hidden="true">
+    <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></symbol>
+    <symbol id="i-mic-off" viewBox="0 0 24 24"><path d="M9 9v2a3 3 0 0 0 4.7 2.5M15 10V6a3 3 0 0 0-5.6-1.5M5.5 11.5a6.5 6.5 0 0 0 10.2 5.3M18.5 11.5a6 6 0 0 1-.4 2.2M12 18v3M4 3l16 18"/></symbol>
+    <symbol id="i-camera" viewBox="0 0 24 24"><rect x="3" y="6" width="12.5" height="12" rx="3"/><path d="m15.5 10.500 5.500-3v9l-5.500-3"/></symbol>
+    <symbol id="i-camera-off" viewBox="0 0 24 24"><path d="M9.500 6h3a3 3 0 0 1 3 3v1.500l5.500-3v9l-4-2.200M15 17.300a3 3 0 0 1-2.500.700H6a3 3 0 0 1-3-3V9a3 3 0 0 1 2-2.800M4 3l16 18"/></symbol>
+    <symbol id="i-flip" viewBox="0 0 24 24"><path d="M4 10a8 8 0 0 1 14-3.500L20 9M20 4v5h-5M20 14a8 8 0 0 1-14 3.500L4 15M4 20v-5h5"/></symbol>
+    <symbol id="i-end" viewBox="0 0 24 24"><path d="M3.200 14.800c-.900-1-.900-2.500.200-3.500 4.900-4.400 12.300-4.400 17.200 0 1.100 1 1.100 2.500.200 3.500l-.900 1c-.600.700-1.600.800-2.400.400l-2.300-1.300c-.700-.400-1-1.100-.900-1.900l.100-1.200c-1.600-.500-3.200-.500-4.800 0l.100 1.200c.100.800-.200 1.500-.900 1.900l-2.300 1.300c-.800.400-1.800.300-2.400-.400z"/></symbol>
+    <symbol id="i-send" viewBox="0 0 24 24"><path d="M12 19V5M5.500 11.500 12 5l6.500 6.500"/></symbol>
+    <symbol id="i-tune" viewBox="0 0 24 24"><path d="M4 7h8M18 7h2M4 17h2M12 17h8"/><circle cx="15" cy="7" r="2.600"/><circle cx="9" cy="17" r="2.600"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+  </svg>
+
+  <!-- The two people. The own picture moves into the corner when the call starts. -->
+  <div class="frame">
+    <video id="them" autoplay playsinline></video>
+    <p id="them-dark" class="dark" hidden>Their camera is off</p>
+    <button id="me-box" class="me" type="button" data-do="swap" aria-label="Swap the two pictures">
+      <video id="me" autoplay playsinline muted></video>
+    </button>
+
+    <section id="call" aria-label="Call">
+      <button id="lock" class="lock" type="button" data-do="safety" aria-label="Private call. Show the security code">
+        <svg viewBox="0 0 48 48" aria-hidden="true">
+          <mask id="passed"><circle class="passed" cx="24" cy="24" r="19" pathLength="120"/></mask>
+          <circle class="ring" cx="24" cy="24" r="19" pathLength="120"/>
+          <circle class="ring lit" cx="24" cy="24" r="19" pathLength="120" mask="url(#passed)"/>
+          <path class="bolt" d="m26.500 12-9 13h6l-2 11 9-13h-6z"/>
+        </svg>
+        <span>Private</span>
+      </button>
+      <p id="call-note" class="note" role="status"></p>
+      <ol id="words" class="words" aria-live="polite"></ol>
+      <form id="say" class="say" autocomplete="off">
+        <input id="say-text" maxlength="300" placeholder="Say something" aria-label="Message" enterkeyhint="send">
+        <button class="round zap" type="submit" aria-label="Send"><svg><use href="#i-send"/></svg></button>
+      </form>
+      <div class="tools">
+        <button class="round" type="button" data-do="mic" id="mic" aria-pressed="false" aria-label="Mute"><svg><use href="#i-mic"/></svg></button>
+        <button class="round" type="button" data-do="camera" id="camera" aria-pressed="false" aria-label="Turn camera off"><svg><use href="#i-camera"/></svg></button>
+        <button class="round" type="button" data-do="flip" id="flip" aria-label="Use the other camera" hidden><svg><use href="#i-flip"/></svg></button>
+        <button class="round stop" type="button" data-do="end" aria-label="Hang up"><svg><use href="#i-end"/></svg></button>
+      </div>
+    </section>
+  </div>
+
+  <header class="top">
+    <span class="name">tailzap</span>
+    <button class="round clear" type="button" data-do="settings" aria-label="Connection settings"><svg><use href="#i-tune"/></svg></button>
+  </header>
+
+  <svg id="tail" class="tail" viewBox="0 0 400 800" preserveAspectRatio="xMidYMax meet" aria-hidden="true">
+    <path class="fur"/><path class="rings"/>
+    <g class="tip"><path d="M-18 14 -52 -30 -8 -34 -30 -92 52 -22 8 -16 34 20Z"/></g>
+  </svg>
+
+  <main>
+    <section id="home">
+      <h1>Video calls for two.</h1>
+      <p>Send a link. They tap it. You see each other.</p>
+      <button class="big" type="button" data-do="start">Start a call</button>
+      <button class="link" type="button" data-do="about">How private is it?</button>
+    </section>
+
+    <section id="join">
+      <h1>You’re invited to a video call.</h1>
+      <p>It’s just the two of you. There’s nothing to install.</p>
+      <button class="big" type="button" data-do="join">Join with video</button>
+      <button class="link" type="button" data-do="about">How private is it?</button>
+    </section>
+
+    <section id="invite">
+      <div class="sheet">
+        <svg id="progress" class="progress" viewBox="0 0 320 60" data-step="0" aria-hidden="true">
+          <path class="fur" d="M14 40C60 58 92 14 140 24s64 26 118 6"/>
+          <path class="r r1" d="M14 40C60 58 92 14 140 24s64 26 118 6" pathLength="100"/>
+          <path class="r r2" d="M14 40C60 58 92 14 140 24s64 26 118 6" pathLength="100"/>
+          <path class="r r3" d="M14 40C60 58 92 14 140 24s64 26 118 6" pathLength="100"/>
+          <path class="r r4" d="M14 40C60 58 92 14 140 24s64 26 118 6" pathLength="100"/>
+          <path class="bolt" d="M256 34 276 6 274 24 300 14 278 46 280 28Z"/>
+        </svg>
+        <div id="invite-link">
+          <h2>Send this link to one person</h2>
+          <div class="row">
+            <input id="link" readonly aria-label="Your link">
+            <button class="big" type="button" data-do="copy" id="copy">Copy link</button>
+          </div>
+          <button class="big wide" type="button" data-do="share" id="share" hidden>Share link</button>
+          <figure>
+            <svg id="qr" role="img" aria-label="QR code with your link"></svg>
+            <figcaption>Or let them scan it with their camera.</figcaption>
+          </figure>
+        </div>
+        <p id="status" role="status">Waiting for them to open it</p>
+        <button class="link" type="button" data-do="leave">Cancel</button>
+      </div>
+    </section>
+
+    <section id="over">
+      <h1 id="over-title"></h1>
+      <p id="over-text"></p>
+      <button class="big" type="button" id="over-first"></button>
+      <button class="link" type="button" id="over-second"></button>
+    </section>
+
+    <section id="old">
+      <h1>Your browser is too old for this.</h1>
+      <p>tailzap encrypts every frame in your browser. That needs Chrome or Edge 141, Firefox 117, Safari 15.4, or newer. Please update it and open the link again.</p>
+    </section>
+  </main>
+
+  <!-- What a call needs to know before the first link. -->
+  <dialog id="direct" aria-labelledby="direct-title">
+    <h2 id="direct-title">Direct calls only</h2>
+    <p>tailzap connects the two of you directly, with no server in the middle. Some networks block that, and about 1 in 5 calls won’t connect. If yours doesn’t, try mobile data or another Wi-Fi, or add your own TURN server.</p>
+    <label class="check"><input type="checkbox" id="direct-skip"> Don’t show this again</label>
+    <div class="answers">
+      <button class="big" type="button" data-do="direct-ok">OK</button>
+      <button class="link" type="button" data-do="direct-settings">Add my server</button>
+    </div>
+  </dialog>
+
+  <dialog id="settings" aria-labelledby="settings-title">
+    <form id="settings-form" method="dialog" autocomplete="off">
+      <h2 id="settings-title">Connection settings</h2>
+      <p>You only need these if direct calls don’t work on your network, or if you want to hide your IP address from the other person.</p>
+      <label>STUN server<input id="stun" spellcheck="false" autocapitalize="off" placeholder="stun:stun.cloudflare.com:3478"></label>
+      <label>Your TURN server<input id="turn" spellcheck="false" autocapitalize="off" placeholder="turn:turn.example.com:3478"></label>
+      <div class="row">
+        <label>Username<input id="turn-user" spellcheck="false" autocapitalize="off"></label>
+        <label>Password<input id="turn-pass" type="password" autocomplete="off"></label>
+      </div>
+      <div class="row test">
+        <button class="small" type="button" data-do="test">Test TURN server</button>
+        <span id="test-result" role="status"></span>
+      </div>
+      <label class="check"><input type="checkbox" id="relay"> Relay only. Hides your IP address, needs a TURN server</label>
+      <label class="check"><input type="checkbox" id="remember"> Remember on this device</label>
+      <p id="settings-problem" class="problem" role="alert"></p>
+      <div class="answers">
+        <button class="big" type="button" data-do="settings-save">Save</button>
+        <button class="link" type="button" data-do="close">Cancel</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="safety" aria-labelledby="safety-title">
+    <h2 id="safety-title">Only the two of you</h2>
+    <p>Read these six digits to each other. If you both see the same ones, nobody is in between.</p>
+    <p id="code" class="code"></p>
+    <dl>
+      <dt>Our keys</dt><dd>X25519 with ML-KEM-1024, new every 2 minutes. This is key <span id="key-number">1</span>.</dd>
+      <dt>Your browser’s own encryption, underneath</dt><dd id="dtls"></dd>
+      <dt>Connection</dt><dd id="route"></dd>
+    </dl>
+    <div class="answers"><button class="big" type="button" data-do="close">Close</button></div>
+  </dialog>
+
+  <dialog id="about" aria-labelledby="about-title">
+    <h2 id="about-title">How private is it?</h2>
+    <p>Picture, sound and messages go straight from your browser to theirs. They are locked twice: once by the browser, and once by tailzap with keys that are made to resist quantum computers too. Those keys change every two minutes.</p>
+    <p>The link holds the secret, so send it only to the person you want to see. Once you two are connected, nobody else can use it.</p>
+    <p>Our server only helps the two browsers find each other. It sees that two devices asked for the same room, and their IP addresses. It keeps no log.</p>
+    <p>As in any direct call, the other person’s browser learns your IP address. To hide it, use your own TURN server in the connection settings.</p>
+    <p><a href="https://github.com/PacifAIst/tailzap" target="_blank" rel="noopener noreferrer">Read the source code</a></p>
+    <div class="answers"><button class="big" type="button" data-do="close">Close</button></div>
+  </dialog>
+
+  <noscript><p class="noscript">tailzap needs JavaScript and WebAssembly to encrypt your call.</p></noscript>
+</body>
+</html>

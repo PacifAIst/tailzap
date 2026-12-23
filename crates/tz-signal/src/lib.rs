@@ -11,7 +11,7 @@ use worker::{Context, Env, Request, Response, Result, event};
 #[event(fetch)]
 async fn fetch(req: Request, env: Env, _ctx: Context) -> Result<Response> {
     let url = req.url()?;
-    let Some((room, _)) = tz_room::parse(url.path()) else {
+    let Some((room, _)) = tz_wire::room::parse(url.path()) else {
         return Response::error("Not found", 404);
     };
     if req

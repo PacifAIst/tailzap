@@ -1,6 +1,7 @@
 use tz_crypto::{Entropy, Error, LinkSecret, Reply, Role, Session, Stream, Timers};
+use tz_wire::keys::{Order, Report};
 
-use crate::wire::{Letter, Order, Report};
+use crate::letter::Letter;
 
 /// The first byte of a message in the call's own channel.
 const ROUND: u8 = 0;
@@ -120,9 +121,16 @@ impl Call {
         rng: &mut dyn Entropy,
     ) -> Result<Vec<Report>, Error> {
         match order {
-            Order::Details(text) => {
+            Order::Details { number, text } => {
                 let round = self.first_round(now, &text, rng)?;
-                self.post(&Letter::Details { text, round }, rng)
+                self.post(
+                    &Letter::Details {
+                        number,
+                        text,
+                        round,
+                    },
+                    rng,
+                )
             }
             Order::Address(text) => self.post(&Letter::Address(text), rng),
             Order::Reroute => self.post(&Letter::Reroute, rng),
@@ -184,7 +192,11 @@ impl Call {
         rng: &mut dyn Entropy,
     ) -> Result<Vec<Report>, Error> {
         match letter {
-            Letter::Details { text, round } => {
+            Letter::Details {
+                number,
+                text,
+                round,
+            } => {
                 let mut replies = Vec::new();
                 if self.session.epoch() == 0 {
                     self.session.bind(text.as_bytes())?;
@@ -197,7 +209,7 @@ impl Call {
                     }
                 }
                 // The page comes first, so that the connection can start as early as possible.
-                replies.insert(0, Report::Details(text));
+                replies.insert(0, Report::Details { number, text });
                 Ok(replies)
             }
             Letter::Address(text) => Ok(vec![Report::Address(text)]),

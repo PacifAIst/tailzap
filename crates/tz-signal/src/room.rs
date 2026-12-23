@@ -7,7 +7,7 @@
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
-use tz_room::{FIRST, GONE, MAX_MESSAGE, MAX_MESSAGES, PING, PONG, SECOND, closed};
+use tz_wire::room::{FIRST, GONE, MAX_MESSAGE, MAX_MESSAGES, PING, PONG, SECOND, closed};
 use worker::js_sys::{Date, Function, Reflect};
 use worker::wasm_bindgen::{self, JsCast, JsValue};
 use worker::worker_sys::{DurableObjectState, WebSocketRequestResponsePair};
@@ -58,7 +58,7 @@ impl DurableObject for Room {
 
     async fn fetch(&self, req: Request) -> Result<Response> {
         let url = req.url()?;
-        let Some((_, device)) = tz_room::parse(url.path()) else {
+        let Some((_, device)) = tz_wire::room::parse(url.path()) else {
             return Response::error("Not found", 404);
         };
         let now = Date::now();

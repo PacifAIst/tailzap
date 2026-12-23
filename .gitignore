@@ -4,3 +4,4 @@ node_modules
 /.wrangler
 crates/tz-signal/build
 .dev.vars
+tests/_*

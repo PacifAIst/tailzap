@@ -1,11 +1,15 @@
 [package]
-name = "tz-room"
-description = "What the page and the handshake server of tailzap say to each other"
+name = "xtask"
+description = "Builds tailzap: cargo xtask build"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
+publish = false
+
+[dependencies]
+wasm-bindgen-cli-support = "=0.2.130"
 
 [lints]
 workspace = true

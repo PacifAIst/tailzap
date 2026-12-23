@@ -1,0 +1,122 @@
+//! Builds tailzap. `cargo xtask web` makes the page in `dist`, `cargo xtask server` the handshake
+//! server, and `cargo xtask build` both.
+
+use std::error::Error;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::{env, fs};
+
+use wasm_bindgen_cli_support::Bindgen;
+
+type Result<T = ()> = std::result::Result<T, Box<dyn Error>>;
+
+const TARGET: &str = "wasm32-unknown-unknown";
+
+/// What Rust programs use, and every browser that can encrypt frames understands.
+const FEATURES: [&str; 6] = [
+    "--enable-bulk-memory",
+    "--enable-multivalue",
+    "--enable-mutable-globals",
+    "--enable-nontrapping-float-to-int",
+    "--enable-reference-types",
+    "--enable-sign-ext",
+];
+
+fn main() -> Result {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .ok_or("no project folder")?;
+    match env::args().nth(1).as_deref() {
+        Some("web") => web(root),
+        Some("server") => server(root),
+        Some("build") => web(root).and_then(|()| server(root)),
+        _ => Err("use: cargo xtask web | server | build".into()),
+    }
+}
+
+/// The page: two programs, for the page itself and for the worker that holds the keys.
+fn web(root: &Path) -> Result {
+    let dist = root.join("dist");
+    if dist.exists() {
+        fs::remove_dir_all(&dist)?;
+    }
+    copy(&root.join("web"), &dist)?;
+    run(Command::new(env!("CARGO")).current_dir(root).args([
+        "build",
+        "--release",
+        "--target",
+        TARGET,
+        "-p",
+        "tz-web",
+        "-p",
+        "tz-cipher",
+    ]))?;
+    let target = env::var_os("CARGO_TARGET_DIR").map_or_else(|| root.join("target"), PathBuf::from);
+    for name in ["tz_web", "tz_cipher"] {
+        Bindgen::new()
+            .input_path(
+                target
+                    .join(TARGET)
+                    .join("release")
+                    .join(name)
+                    .with_extension("wasm"),
+            )
+            .web(true)?
+            .omit_default_module_path(false)
+            .typescript(false)
+            .remove_name_section(true)
+            .remove_producers_section(true)
+            .generate(&dist)?;
+        let program = dist.join(format!("{name}_bg.wasm"));
+        // Makes the program smaller. Everything works without it too.
+        let done = Command::new("wasm-opt")
+            .args(["-O3", "-o"])
+            .args([&program, &program])
+            .args(FEATURES)
+            .status();
+        let size = fs::metadata(&program)?.len() / 1024;
+        let how = if done.is_ok_and(|status| status.success()) {
+            ""
+        } else {
+            ", without wasm-opt"
+        };
+        println!("{}: {size} KB{how}", program.display());
+    }
+    Ok(())
+}
+
+/// The handshake server, with Cloudflare's own build tool.
+fn server(root: &Path) -> Result {
+    let tool = "worker-build";
+    if Command::new(tool).arg("--version").output().is_err() {
+        run(Command::new(env!("CARGO")).args(["install", "--quiet", tool]))?;
+    }
+    run(Command::new(tool)
+        .arg("--release")
+        .current_dir(root.join("crates/tz-signal")))
+}
+
+fn run(command: &mut Command) -> Result {
+    let status = command
+        .status()
+        .map_err(|error| format!("{command:?}: {error}"))?;
+    if status.success() {
+        Ok(())
+    } else {
+        Err(format!("{command:?} failed").into())
+    }
+}
+
+fn copy(from: &Path, to: &Path) -> Result {
+    fs::create_dir_all(to)?;
+    for entry in fs::read_dir(from)? {
+        let entry = entry?;
+        let target = to.join(entry.file_name());
+        if entry.file_type()?.is_dir() {
+            copy(&entry.path(), &target)?;
+        } else {
+            fs::copy(entry.path(), target)?;
+        }
+    }
+    Ok(())
+}

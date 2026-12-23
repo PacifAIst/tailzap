@@ -5,6 +5,7 @@ use std::rc::Rc;
 
 use js_sys::{Object, Reflect, Uint8Array};
 use tz_crypto::{Stream, SystemEntropy};
+use tz_wire::keys::{Order, Report};
 use wasm_bindgen::prelude::*;
 use web_sys::{
     DedicatedWorkerGlobalScope, MessageEvent, Performance, RtcEncodedAudioFrame,
@@ -12,7 +13,7 @@ use web_sys::{
     TransformStream, TransformStreamDefaultController,
 };
 
-use crate::{Cipher, Order, Report};
+use crate::Cipher;
 
 const TICK_MS: i32 = 1_000;
 

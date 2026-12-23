@@ -1,7 +1,8 @@
 //! A whole call between two ciphers, with a server in between that only sees what a server sees.
 
-use tz_cipher::{Cipher, Order, Report};
+use tz_cipher::Cipher;
 use tz_crypto::{Stream, SystemEntropy};
+use tz_wire::keys::{Order, Report};
 
 const SECRET: [u8; 32] = [42; 32];
 const OFFER: &str = "v=0\r\na=fingerprint:sha-256 AA\r\nm=video 9 UDP/TLS/RTP/SAVPF 98 96\r\n";
@@ -56,10 +57,17 @@ impl Pair {
                 Report::ToChannel(message) => {
                     self.order(now, 1 - from, Order::FromChannel(message));
                 }
-                Report::Details(text) => {
-                    self.sides[from].news.push(Report::Details(text));
+                Report::Details { number, text } => {
+                    self.sides[from].news.push(Report::Details { number, text });
                     if from == 1 && self.sides[1].news.len() == 1 {
-                        self.order(now, 1, Order::Details(ANSWER.to_owned()));
+                        self.order(
+                            now,
+                            1,
+                            Order::Details {
+                                number: 0,
+                                text: ANSWER.to_owned(),
+                            },
+                        );
                     }
                 }
                 other => self.sides[from].news.push(other),
@@ -92,7 +100,14 @@ impl Pair {
 
 fn connected() -> Pair {
     let mut pair = Pair::new([SECRET; 2]);
-    pair.order(0, 0, Order::Details(OFFER.to_owned()));
+    pair.order(
+        0,
+        0,
+        Order::Details {
+            number: 0,
+            text: OFFER.to_owned(),
+        },
+    );
     pair
 }
 
@@ -100,14 +115,21 @@ fn connected() -> Pair {
 fn a_call_from_the_first_letter_to_the_third_key() {
     let mut pair = connected();
     let [a, b] = &pair.sides;
-    let [Report::Details(answer), Report::NewKey { number: 1, code }] = &a.news[..] else {
+    let [
+        Report::Details { text: answer, .. },
+        Report::NewKey { number: 1, code },
+    ] = &a.news[..]
+    else {
         panic!("{:?}", a.news)
     };
     assert_eq!(answer, ANSWER);
     assert_eq!(
         b.news,
         [
-            Report::Details(OFFER.to_owned()),
+            Report::Details {
+                number: 0,
+                text: OFFER.to_owned()
+            },
             Report::NewKey {
                 number: 1,
                 code: code.clone()
@@ -170,15 +192,28 @@ fn a_call_from_the_first_letter_to_the_third_key() {
 fn a_new_way_in_the_middle_of_a_call() {
     let mut pair = connected();
     pair.sides[1].news.clear();
-    pair.order(5_000, 0, Order::Details("new offer".to_owned()));
+    pair.order(
+        5_000,
+        0,
+        Order::Details {
+            number: 0,
+            text: "new offer".to_owned(),
+        },
+    );
     // B's page answers, as it did the first time.
     assert_eq!(
         pair.sides[1].news,
-        [Report::Details("new offer".to_owned())]
+        [Report::Details {
+            number: 0,
+            text: "new offer".to_owned()
+        }]
     );
     assert_eq!(
         pair.sides[0].news.last(),
-        Some(&Report::Details(ANSWER.to_owned()))
+        Some(&Report::Details {
+            number: 0,
+            text: ANSWER.to_owned()
+        })
     );
     assert_eq!(
         pair.frame(5_000, 0, Stream::Audio, b"still the same key")
@@ -206,7 +241,14 @@ fn no_frame_without_a_key() {
 #[test]
 fn another_link_gets_nowhere() {
     let mut pair = Pair::new([SECRET, [43; 32]]);
-    pair.order(0, 0, Order::Details(OFFER.to_owned()));
+    pair.order(
+        0,
+        0,
+        Order::Details {
+            number: 0,
+            text: OFFER.to_owned(),
+        },
+    );
     assert_eq!(pair.server.len(), 1);
     assert!(pair.sides[0].news.is_empty() && pair.sides[1].news.is_empty());
 }
@@ -229,7 +271,14 @@ fn a_hostile_server_can_stop_a_call_but_not_join_it() {
         });
         let mut queue = vec![(
             0,
-            ciphers[0].handle(0, Order::Details(OFFER.to_owned()), &mut SystemEntropy),
+            ciphers[0].handle(
+                0,
+                Order::Details {
+                    number: 0,
+                    text: OFFER.to_owned(),
+                },
+                &mut SystemEntropy,
+            ),
         )];
         let (mut count, mut keys) = (0, 0);
         while let Some((from, reports)) = queue.pop() {
@@ -247,8 +296,11 @@ fn a_hostile_server_can_stop_a_call_but_not_join_it() {
                             queue.push((to, ciphers[to].handle(0, order, &mut SystemEntropy)));
                         }
                     }
-                    Report::Details(_) if from == 1 => {
-                        let order = Order::Details(ANSWER.to_owned());
+                    Report::Details { .. } if from == 1 => {
+                        let order = Order::Details {
+                            number: 0,
+                            text: ANSWER.to_owned(),
+                        };
                         queue.push((1, ciphers[1].handle(0, order, &mut SystemEntropy)));
                     }
                     Report::NewKey { .. } => keys += 1,
@@ -300,7 +352,14 @@ fn a_different_offer_ends_the_call() {
         tz_crypto::Role::A,
         tz_crypto::Timers::default(),
     );
-    let sent = a.handle(0, Order::Details(OFFER.to_owned()), &mut SystemEntropy);
+    let sent = a.handle(
+        0,
+        Order::Details {
+            number: 0,
+            text: OFFER.to_owned(),
+        },
+        &mut SystemEntropy,
+    );
     let [Report::ToServer(sealed)] = &sent[..] else {
         panic!("{sent:?}")
     };
@@ -309,8 +368,15 @@ fn a_different_offer_ends_the_call() {
     letter[at..at + 2].copy_from_slice(b"XX");
     let changed = other_a.seal_signal(&letter, &mut SystemEntropy).unwrap();
     let seen = b.handle(0, Order::FromServer(changed), &mut SystemEntropy);
-    assert!(matches!(&seen[..], [Report::Details(text)] if text.contains("XX")));
-    let answer = b.handle(0, Order::Details(ANSWER.to_owned()), &mut SystemEntropy);
+    assert!(matches!(&seen[..], [Report::Details { text, .. }] if text.contains("XX")));
+    let answer = b.handle(
+        0,
+        Order::Details {
+            number: 0,
+            text: ANSWER.to_owned(),
+        },
+        &mut SystemEntropy,
+    );
     let [Report::ToServer(answer)] = &answer[..] else {
         panic!("{answer:?}")
     };

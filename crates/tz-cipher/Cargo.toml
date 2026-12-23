@@ -12,6 +12,7 @@ crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 tz-crypto.workspace = true
+tz-wire.workspace = true
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 # The random numbers of the browser.
