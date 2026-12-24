@@ -98,6 +98,10 @@ impl Call {
     /// Prepares a connection. `number` comes back with every piece of news.
     pub fn new(events: &Events, number: u32, first: bool, settings: &Settings) -> Result<Self> {
         let config = RtcConfiguration::new();
+        // Chromium up to version 158 lets frames pass around the encryption, and never says so, if it isn't
+        // there from the first moment on. With this, no frame moves at all without it. Other browsers ignore
+        // the word.
+        Reflect::set(&config, &"encodedInsertableStreams".into(), &JsValue::TRUE)?;
         config.set_ice_servers(&settings.servers(false));
         if settings.relay {
             config.set_ice_transport_policy(RtcIceTransportPolicy::Relay);
@@ -136,14 +140,13 @@ impl Call {
 
     /// First side: offers a connection. Returns the details for the other browser.
     pub async fn offer(&mut self, keys: &Keys, own: Own<'_>) -> Result<String> {
-        for kind in ["audio", "video"] {
-            let init = RtcRtpTransceiverInit::new();
-            init.set_direction(RtcRtpTransceiverDirection::Sendrecv);
-            let line = self
-                .connection
-                .add_transceiver_with_str_and_init(kind, &init);
-            self.fill(&line, keys, own).await?;
-        }
+        let init = RtcRtpTransceiverInit::new();
+        init.set_direction(RtcRtpTransceiverDirection::Sendrecv);
+        let add = |kind| {
+            self.connection
+                .add_transceiver_with_str_and_init(kind, &init)
+        };
+        self.fill(&[add("audio"), add("video")], keys, own).await?;
         self.describe(&RtcOfferOptions::new()).await
     }
 
@@ -151,11 +154,9 @@ impl Call {
     pub async fn answer(&mut self, offer: &str, keys: &Keys, own: Own<'_>) -> Result<String> {
         self.accept(RtcSdpType::Offer, offer).await?;
         if self.picture.is_none() {
-            for line in self.connection.get_transceivers() {
-                let line: RtcRtpTransceiver = line.unchecked_into();
-                line.set_direction(RtcRtpTransceiverDirection::Sendrecv);
-                self.fill(&line, keys, own).await?;
-            }
+            let lines = self.connection.get_transceivers();
+            let lines: Vec<_> = lines.iter().map(JsCast::unchecked_into).collect();
+            self.fill(&lines, keys, own).await?;
         }
         let answer = wait(self.connection.create_answer()).await?;
         self.keep(&answer.unchecked_into()).await
@@ -197,32 +198,33 @@ impl Call {
         Ok(details.sdp())
     }
 
-    /// Puts sound or picture on one line of the call, through the encryption.
-    async fn fill(&mut self, line: &RtcRtpTransceiver, keys: &Keys, own: Own<'_>) -> Result {
-        let (sender, receiver) = (line.sender(), line.receiver());
-        let kind = receiver.track().kind();
-        // First of all, so that no frame ever takes another way.
-        sender.set_transform_opt_rtc_rtp_script_transform(Some(
-            &keys.transform(&format!("{kind} out"))?,
-        ));
-        receiver.set_transform_opt_rtc_rtp_script_transform(Some(
-            &keys.transform(&format!("{kind} in"))?,
-        ));
-        let track = if kind == "video" {
-            prefer_formats(line);
-            self.picture = Some(sender.clone());
-            own.picture
-        } else {
-            self.sound = Some(sender.clone());
-            own.sound
-        };
-        // The browser keeps lips and voice together if both belong to one stream.
-        if let Ok(set) = Reflect::get(&sender, &"setStreams".into())
-            && let Some(set) = set.dyn_ref::<Function>()
-        {
-            OWN_STREAM.with(|stream| set.call1(&sender, stream))?;
+    /// Puts sound and picture on the lines of the call, through the encryption.
+    async fn fill(&mut self, lines: &[RtcRtpTransceiver], keys: &Keys, own: Own<'_>) -> Result {
+        // First of all, on every line, and without waiting for anything in between: so no frame ever takes
+        // another way.
+        for line in lines {
+            lock(line, keys)?;
         }
-        wait(sender.replace_track(track)).await.map(drop)
+        for line in lines {
+            line.set_direction(RtcRtpTransceiverDirection::Sendrecv);
+            let sender = line.sender();
+            let track = if line.receiver().track().kind() == "video" {
+                prefer_formats(line);
+                self.picture = Some(sender.clone());
+                own.picture
+            } else {
+                self.sound = Some(sender.clone());
+                own.sound
+            };
+            // The browser keeps lips and voice together if both belong to one stream.
+            if let Ok(set) = Reflect::get(&sender, &"setStreams".into())
+                && let Some(set) = set.dyn_ref::<Function>()
+            {
+                OWN_STREAM.with(|stream| set.call1(&sender, stream))?;
+            }
+            wait(sender.replace_track(track)).await?;
+        }
+        Ok(())
     }
 
     /// Changes the picture that the other person sees.
@@ -492,6 +494,16 @@ fn listen(
         }),
         Listener::new(files, "bufferedamountlow", move |_| room(News::Room)),
     ]
+}
+
+/// Sends both directions of a line through the encryption.
+fn lock(line: &RtcRtpTransceiver, keys: &Keys) -> Result {
+    let (sender, receiver) = (line.sender(), line.receiver());
+    let kind = receiver.track().kind();
+    let [out, into] = ["out", "in"].map(|way| keys.transform(&format!("{kind} {way}")));
+    sender.set_transform_opt_rtc_rtp_script_transform(Some(&out?));
+    receiver.set_transform_opt_rtc_rtp_script_transform(Some(&into?));
+    Ok(())
 }
 
 /// VP9 first, because every byte of it can be encrypted. VP8 if one side doesn't know VP9. Other
