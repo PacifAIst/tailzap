@@ -78,10 +78,17 @@ test("many files at once, in both directions", async () => {
 test("pieces that get lost are sent again", async () => {
   const a = await open();
   const { b } = await meet(a, open);
-  // When a key is thrown away, a few pieces in a row can't be opened any more.
+  // When a key is thrown away, a few pieces in a row can't be opened any more. Not in a fixed rhythm: if every
+  // 37th piece is lost and just 37 are left to send, it's the same one each time, and that never ends.
   await a.evaluate(() => {
-    let count = 0;
-    window.lose = () => (count += 1) % 37 < 3;
+    let [left, noise] = [30, 1];
+    window.lose = () => {
+      if (--left < -2) {
+        noise = (noise * 48_271) % 2_147_483_647;
+        left = 20 + (noise % 31);
+      }
+      return left <= 0;
+    };
   });
   const content = randomBytes(6_000_000);
   await give(a, ["holes.zip", content]);

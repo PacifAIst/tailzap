@@ -32,15 +32,13 @@ export function possible() {
 
 const SPACES = ["net", "srv", "home1", "mobile", "home2", "a", "b"];
 
-/** Connects two places with a cable. */
+/**
+ * Connects two places with a cable. It is made right there: in between, Ubuntu would see it, and give every
+ * cable with the same name the same hardware address.
+ */
 function cable([one, oneName, oneAddress], [two, twoName, twoAddress]) {
-  run("ip", "link", "add", "tzx0", "type", "veth", "peer", "name", "tzx1");
-  for (const [temporary, space, name, address] of [
-    ["tzx0", one, oneName, oneAddress],
-    ["tzx1", two, twoName, twoAddress],
-  ]) {
-    run("ip", "link", "set", temporary, "netns", `tz-${space}`);
-    inside(space, "ip", "link", "set", temporary, "name", name);
+  inside(one, "ip", "link", "add", oneName, "type", "veth", "peer", "name", twoName, "netns", `tz-${two}`);
+  for (const [space, name, address] of [[one, oneName, oneAddress], [two, twoName, twoAddress]]) {
     if (address) inside(space, "ip", "addr", "add", `${address}/24`, "dev", name);
     inside(space, "ip", "link", "set", name, "up");
   }
