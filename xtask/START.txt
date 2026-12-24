@@ -4,8 +4,13 @@ tailzap, ready to go online. You need Node.js (nodejs.org) and a free Cloudflare
 2. To try it on this computer:   npx wrangler dev
    Then open http://localhost:8787 in two windows.
 3. To put it online:             npx wrangler deploy
-   Your browser asks you to sign in to Cloudflare. At the end, the terminal shows the address.
+   Your browser asks you to sign in to Cloudflare. Near the end, the terminal shows a line like this:
+
+       https://tailzap.your-name.workers.dev
+
+   That is the address of your tailzap. You can close the terminal: it runs at Cloudflare from now on.
+4. Open that address in a browser, or type it into the Android app, which asks "Which server?" when it
+   starts for the first time.
+5. Press "Start a call" and send the link to someone.
 
 Phones only allow the camera on https, so use the address from step 3 for them.
-
-The Android app asks for a server when it starts for the first time. Give it the address from step 3.

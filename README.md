@@ -66,7 +66,7 @@ cd tailzap
 npx wrangler deploy
 ```
 
-The first time, your browser asks you to sign in to Cloudflare, and the build takes a few minutes. At the end, the terminal shows the address of your tailzap.
+The first time, your browser asks you to sign in to Cloudflare, and the build takes a few minutes. Near the end, the terminal shows the address of your tailzap, such as `https://tailzap.your-name.workers.dev`. Open it in a browser, or type it into the Android app.
 
 `cargo xtask pack` makes a folder named `ready` that goes online with the same last command, but on a computer without Rust.
 

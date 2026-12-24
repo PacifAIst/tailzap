@@ -8,11 +8,11 @@ const read = (name) => readFileSync(new URL(name, import.meta.url));
 export function findChromium() {
   if (process.env.CHROMIUM) return process.env.CHROMIUM;
   const root = "/opt/pw-browsers";
-  if (!existsSync(root)) return undefined;
-  return readdirSync(root)
+  const own = (existsSync(root) ? readdirSync(root) : [])
     .filter((name) => /^chromium-\d+$/.test(name))
-    .flatMap((name) => readdirSync(`${root}/${name}`).map((folder) => `${root}/${name}/${folder}/chrome`))
-    .find(existsSync);
+    .flatMap((name) => readdirSync(`${root}/${name}`).map((folder) => `${root}/${name}/${folder}/chrome`));
+  // Google Chrome lives there on every Linux.
+  return [...own, "/opt/google/chrome/chrome"].find(existsSync);
 }
 
 export async function launch(more = [], executablePath = findChromium()) {
