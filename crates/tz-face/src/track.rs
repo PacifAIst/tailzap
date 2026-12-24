@@ -7,7 +7,6 @@ use crate::find;
 use crate::net::Net;
 use crate::pose;
 use crate::smooth::Smooth;
-use crate::{DETECT, LANDMARK};
 
 /// How many points along each side the second network looks at.
 const PIXELS: u16 = 192;
@@ -31,23 +30,14 @@ pub struct Tracker {
     near: Smooth<12>,
 }
 
-impl Default for Tracker {
-    fn default() -> Self {
-        Self::new()
-    }
-}
-
 impl Tracker {
-    /// Loads both networks.
-    ///
-    /// # Panics
-    ///
-    /// Only if the files of this program are damaged.
+    /// Loads both networks from their files: the one that finds a face, and the one that follows it.
+    /// Returns nothing if a file is damaged.
     #[must_use]
-    pub fn new() -> Self {
-        Self {
-            find: Net::read(DETECT).expect("our own file is complete"),
-            follow: Net::read(LANDMARK).expect("our own file is complete"),
+    pub fn read(find: &[u8], follow: &[u8]) -> Option<Self> {
+        Some(Self {
+            find: Net::read(find)?,
+            follow: Net::read(follow)?,
             face: None,
             last: None,
             gone: 0.0,
@@ -56,7 +46,7 @@ impl Tracker {
             far: Smooth::new(0.8, 25.0),
             // These belong to the person, not to the moment.
             near: Smooth::new(0.4, 0.0),
-        }
+        })
     }
 
     /// What to cut out of the next picture, which has this size.

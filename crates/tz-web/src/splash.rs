@@ -9,14 +9,13 @@ use wasm_bindgen_futures::spawn_local;
 use web_sys::{CanvasRenderingContext2d, HtmlCanvasElement};
 
 use crate::dom::{Result, by_id, document, is_calm, now, sleep, window};
-use crate::sound::Speaker;
+use crate::sound::{Speaker, score};
 
 /// Sharp enough for every screen.
 const BUTTON: u32 = 144;
 
 struct Show {
     stage: RefCell<Stage>,
-    speaker: Option<Speaker>,
     /// Whether the next picture has been asked for.
     running: RefCell<bool>,
     next: RefCell<Option<Closure<dyn Fn()>>>,
@@ -67,10 +66,11 @@ impl Splashes {
         });
     }
 
-    pub fn play(&self, number: u8, quiet: bool) {
+    /// Plays a splash. Without a speaker it makes no sound.
+    pub fn play(&self, number: u8, speaker: Option<&Speaker>) {
         if let (Some(show), Some(splash)) = (&self.0, Splash::from_number(number)) {
-            if let (Some(speaker), false) = (&show.speaker, quiet) {
-                let _ = speaker.play(splash);
+            if let Some(speaker) = speaker {
+                let _ = speaker.play(score(splash));
             }
             show.stage.borrow_mut().play(splash, now());
             show.run();
@@ -83,7 +83,6 @@ impl Show {
         let stage = RefCell::new(Stage::new(by_id("fx"), is_calm())?);
         let show = Rc::new(Self {
             stage,
-            speaker: Speaker::new().ok(),
             running: RefCell::new(false),
             next: RefCell::new(None),
             items: Cell::new(false),
@@ -95,8 +94,6 @@ impl Show {
             *show.running.borrow_mut() = more;
             if more {
                 show.ask();
-            } else if let Some(speaker) = &show.speaker {
-                speaker.rest();
             }
         }));
         Ok(show)

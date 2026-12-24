@@ -1,0 +1,426 @@
+//! The chat: what was said, files with their buttons, and emoji.
+//!
+//! While the panel is closed, new messages float over the picture for a while.
+
+use std::cell::RefCell;
+use std::collections::HashMap;
+
+use tz_wire::files::{can_run, picture};
+use wasm_bindgen::JsCast;
+use wasm_bindgen_futures::spawn_local;
+use web_sys::{Blob, Element, HtmlElement, HtmlInputElement, HtmlProgressElement, Url};
+
+use crate::dom::{
+    Listener, Result, by_id, document, is_touch, make, page, set, set_text, show, sleep,
+};
+
+/// More messages than this are not kept.
+const MOST: u32 = 500;
+/// How many messages float at the same time.
+const FLOATING: u32 = 6;
+
+/// The usual ones, in the usual order: faces, hands, hearts, animals, food, things and signs.
+const EMOJI: &str = "😀 😃 😄 😁 😆 😅 😂 🤣 😊 😇 🙂 😉 😍 🥰 😘 😋 😜 🤪 😎 🤩 🥳 😏 😌 😴 🤤 😔 😢 😭 😤 😡 🤬 🤯 😳 🥵 🥶 😱 😨 🤗 🤔 🤭 🤫 🙄 😬 😮 🤢 🤮 🤧 😷 🤠 😈 💀 👻 👽 🤖 💩 \
+    👍 👎 👌 🤞 🤟 🤘 🤙 👈 👉 👆 👇 👋 👏 🙌 🙏 💪 👊 🤝 🫶 \
+    ❤️ 🧡 💛 💚 💙 💜 🖤 🤍 💔 💕 💖 💘 💋 \
+    🐶 🐱 🐭 🐰 🦊 🐻 🐼 🐸 🐵 🐔 🐧 🦄 🐝 🦋 🐢 🐙 🐬 🐟 \
+    🍎 🍌 🍓 🍉 🍕 🍔 🍟 🌮 🍿 🍩 🍪 🎂 🍫 🍦 ☕ 🍺 🍷 🥂 \
+    ⚽ 🏀 🎮 🎸 🎧 🎬 🚗 ✈️ 🚀 🏖️ 🏠 💻 📱 📷 🎁 🎈 🎉 💡 💰 🔒 🔑 ⏰ \
+    ☀️ 🌙 ⭐ 🌈 🔥 ⚡ ❄️ 💧 🌸 🌹 🌲 🫒 ✅ ❌ ❓ ❗ 💯 💤 🆗 🆘";
+
+/// How a file is doing.
+pub enum State<'a> {
+    /// Offered to the other person.
+    Offered,
+    /// The other person offers it.
+    Asking,
+    /// On its way. From 0 to 1.
+    Moving(f64),
+    /// It has arrived over there.
+    There,
+    /// It has arrived here.
+    Here(&'a Blob),
+    /// It will not arrive, and why.
+    Stopped(&'a str),
+}
+
+thread_local! {
+    /// The files that have arrived, by their number.
+    static HERE: RefCell<HashMap<u32, Blob>> = RefCell::default();
+}
+
+pub fn is_open() -> bool {
+    !by_id::<Element>("chat").has_attribute("hidden")
+}
+
+/// Opens or closes the panel.
+pub fn open(open: bool) {
+    show("chat", open);
+    page("chat", if open { "open" } else { "" });
+    set(
+        "chat-open",
+        "aria-expanded",
+        if open { "true" } else { "false" },
+    );
+    if open {
+        by_id::<Element>("words").set_inner_html("");
+        to_the_end();
+        // On phones, the keyboard would hide half of the picture at once.
+        if !is_touch() {
+            let _ = by_id::<HtmlElement>("say-text").focus();
+        }
+    } else {
+        emoji(false);
+    }
+}
+
+/// How many messages wait behind the closed panel.
+pub fn unread(count: u32) {
+    show("unread", count > 0);
+    set_text("unread", &count.min(99).to_string());
+}
+
+/// Empties everything, for the next call. Files that have arrived are moved to the last page.
+pub fn clear() {
+    open(false);
+    unread(0);
+    by_id::<HtmlInputElement>("say-text").set_value("");
+    by_id::<Element>("words").set_inner_html("");
+    let (talk, got): (Element, Element) = (by_id("talk"), by_id("got-files"));
+    if let Ok(files) = talk.query_selector_all("[data-here]") {
+        for at in 0..files.length() {
+            if let Some(file) = files.item(at) {
+                let _ = got.append_child(&file);
+            }
+        }
+    }
+    show("got", got.child_element_count() > 0);
+    // The first line says that all of this is safe, and stays.
+    while talk.child_element_count() > 1 {
+        let Some(last) = talk.last_element_child() else {
+            break;
+        };
+        last.remove();
+    }
+}
+
+/// Forgets the files of the last call too.
+pub fn forget_files() {
+    HERE.with_borrow_mut(HashMap::clear);
+    by_id::<Element>("got-files").set_inner_html("");
+    show("got", false);
+}
+
+/// A message.
+pub fn say(text: &str, mine: bool) {
+    let write = || -> Result<Element> {
+        let item = make("li", if mine { "mine" } else { "" }, "")?;
+        if is_emoji(text) {
+            item.class_list().add_1("large")?;
+        }
+        with_links(&item, text)?;
+        Ok(item)
+    };
+    if let Ok(item) = write() {
+        add(&item);
+    }
+    if !is_open()
+        && let Ok(item) = write()
+    {
+        float(item);
+    }
+}
+
+/// Something that happened.
+pub fn tell(text: &str) {
+    if let Ok(item) = make("li", "tells", text) {
+        add(&item);
+    }
+}
+
+fn add(item: &Element) {
+    let talk: Element = by_id("talk");
+    let _ = talk.append_child(item);
+    // The first line stays.
+    if talk.child_element_count() > MOST
+        && let Some(old) = talk.children().item(1)
+    {
+        old.remove();
+    }
+    to_the_end();
+}
+
+fn to_the_end() {
+    let talk: Element = by_id("talk");
+    talk.set_scroll_top(talk.scroll_height().into());
+}
+
+/// A message that floats over the picture for a while.
+fn float(item: Element) {
+    let list: Element = by_id("words");
+    let _ = list.append_child(&item);
+    while list.child_element_count() > FLOATING {
+        let Some(oldest) = list.first_element_child() else {
+            break;
+        };
+        oldest.remove();
+    }
+    spawn_local(async move {
+        sleep(9_000).await;
+        item.remove();
+    });
+}
+
+/// Writes text into an element. Addresses of web pages become links.
+fn with_links(item: &Element, text: &str) -> Result {
+    let mut plain = String::new();
+    for part in text.split_inclusive(char::is_whitespace) {
+        let word = part.trim_end();
+        let is_address = ["https://", "http://"]
+            .iter()
+            .any(|start| word.len() > start.len() && word.starts_with(start));
+        if !is_address {
+            plain.push_str(part);
+            continue;
+        }
+        item.append_with_str_1(&std::mem::take(&mut plain))?;
+        let link = make("a", "", word)?;
+        link.set_attribute("href", word)?;
+        link.set_attribute("target", "_blank")?;
+        link.set_attribute("rel", "noopener noreferrer")?;
+        item.append_child(&link)?;
+        plain.push_str(&part[word.len()..]);
+    }
+    item.append_with_str_1(&plain)
+}
+
+/// Whether a message is just a few emoji. Those are shown large.
+fn is_emoji(text: &str) -> bool {
+    let joins = |c: char| matches!(c, '\u{200d}' | '\u{fe0f}' | '\u{1f3fb}'..='\u{1f3ff}');
+    let draws = |c: char| matches!(c, '\u{1f000}'..='\u{1faff}' | '\u{2600}'..='\u{27bf}' | '\u{2b00}'..='\u{2bff}' | '\u{2300}'..='\u{23ff}');
+    let count = text.chars().filter(|c| draws(*c) && !joins(*c)).count();
+    (1..=5).contains(&count) && text.chars().all(|c| draws(c) || joins(c) || c == ' ')
+}
+
+// ---- Emoji ----------------------------------------------------------------------------------
+
+/// Opens or closes the emoji.
+pub fn emoji(open: bool) {
+    let box_: Element = by_id("emoji");
+    if open && box_.child_element_count() == 0 {
+        for one in EMOJI.split_whitespace() {
+            if let Ok(button) = make("button", "", one) {
+                let _ = button.set_attribute("type", "button");
+                let _ = button.set_attribute("data-do", &format!("put-{one}"));
+                let _ = box_.append_child(&button);
+            }
+        }
+    }
+    show("emoji", open);
+    set(
+        "emoji-open",
+        "aria-expanded",
+        if open { "true" } else { "false" },
+    );
+    to_the_end();
+}
+
+pub fn emoji_is_open() -> bool {
+    !by_id::<Element>("emoji").has_attribute("hidden")
+}
+
+/// Puts an emoji where the cursor is.
+pub fn put(one: &str) {
+    let field: HtmlInputElement = by_id("say-text");
+    let end = u32::try_from(field.value().encode_utf16().count()).unwrap_or_default();
+    let from = field.selection_start().ok().flatten().unwrap_or(end);
+    let to = field.selection_end().ok().flatten().unwrap_or(end);
+    let _ = field.set_range_text_with_start_and_end(one, from, to);
+    let after = from + u32::try_from(one.encode_utf16().count()).unwrap_or_default();
+    let _ = field.set_selection_range(after, after);
+}
+
+// ---- Files ----------------------------------------------------------------------------------
+
+fn file_id(id: u32) -> String {
+    format!("file-{id}")
+}
+
+/// A line for a file. [`file_state`] fills in the rest.
+pub fn file(id: u32, name: &str, size: u64, mine: bool) {
+    let write = || -> Result<Element> {
+        let item = make("li", if mine { "file mine" } else { "file" }, "")?;
+        item.set_id(&file_id(id));
+        item.set_attribute("data-name", name)?;
+        item.set_inner_html(
+            "<svg aria-hidden=\"true\"><use href=\"#i-file\"/></svg><div><strong></strong><small></small></div>\
+             <progress max=\"1\" value=\"0\" hidden></progress><p class=\"warn\" hidden></p><div class=\"acts\"></div>",
+        );
+        if let Some(title) = item.query_selector("strong")? {
+            title.set_text_content(Some(name));
+        }
+        item.set_attribute("data-size", &readable(size))?;
+        Ok(item)
+    };
+    if let Ok(item) = write() {
+        add(&item);
+    }
+}
+
+/// Shows how a file is doing, and what can be done about it.
+pub fn file_state(id: u32, state: &State) {
+    let Some(item) = document().get_element_by_id(&file_id(id)) else {
+        return;
+    };
+    let _ = draw_state(&item, id, state);
+}
+
+fn draw_state(item: &Element, id: u32, state: &State) -> Result {
+    let part = |name: &str| -> Result<Element> {
+        let part = item.query_selector(name)?;
+        Ok(part.ok_or("a file without parts")?)
+    };
+    let name = item.get_attribute("data-name").unwrap_or_default();
+    let size = item.get_attribute("data-size").unwrap_or_default();
+    let (small, warning, acts): (Element, HtmlElement, Element) = (
+        part("small")?,
+        part(".warn")?.unchecked_into(),
+        part(".acts")?,
+    );
+    let bar: HtmlProgressElement = part("progress")?.unchecked_into();
+    let button = |action: &str, words: &str, main: bool| -> Result {
+        let button = make("button", if main { "small yes" } else { "small" }, words)?;
+        button.set_attribute("type", "button")?;
+        button.set_attribute("data-do", &format!("{action}-{id}"))?;
+        acts.append_child(&button).map(drop)
+    };
+    let words = match state {
+        State::Offered => "Waiting for their yes".to_owned(),
+        State::Asking => "For you. Get it?".to_owned(),
+        State::Moving(share) => format!("{:.0}%", share * 100.0),
+        State::There => "They have it".to_owned(),
+        State::Here(_) => "Here, and checked".to_owned(),
+        State::Stopped(why) => (*why).to_owned(),
+    };
+    small.set_text_content(Some(&format!("{size}. {words}")));
+    // Moving changes many times a second, and the button must stay under the finger.
+    let moving = matches!(state, State::Moving(_));
+    if let State::Moving(share) = state {
+        bar.set_value(*share);
+    }
+    if !moving || bar.hidden() {
+        acts.set_inner_html("");
+        match state {
+            State::Offered | State::Moving(_) => button("no", "Cancel", false)?,
+            State::Asking => {
+                button("get", "Get it", true)?;
+                button("no", "No, thanks", false)?;
+            }
+            State::Here(content) => {
+                HERE.with_borrow_mut(|here| here.insert(id, Clone::clone(*content)));
+                item.set_attribute("data-here", "")?;
+                button("keep", "Save", true)?;
+            }
+            State::There | State::Stopped(_) => {}
+        }
+    }
+    bar.set_hidden(!moving);
+    let risky = can_run(&name) && matches!(state, State::Asking | State::Here(_));
+    warning.set_hidden(!risky);
+    if risky {
+        warning.set_text_content(Some(
+            "This kind of file can start a program. Only open it if you expected it.",
+        ));
+    }
+    to_the_end();
+    Ok(())
+}
+
+/// Shows what a picture looks like. Only the kinds that can't contain programs.
+pub fn file_picture(id: u32, name: &str, content: &Blob) {
+    let show = || -> Result {
+        let kind = picture(name).ok_or("not a picture")?;
+        let item = document()
+            .get_element_by_id(&file_id(id))
+            .ok_or("no such file")?;
+        let all = content.slice_with_f64_and_f64_and_content_type(0.0, content.size(), kind)?;
+        let image = make("img", "", "")?;
+        image.set_attribute("alt", "")?;
+        let address = Url::create_object_url_with_blob(&all)?;
+        image.set_attribute("src", &address)?;
+        // The picture is in the page now, so nobody needs the address any more.
+        Listener::new(&image, "load", move |_| {
+            drop(Url::revoke_object_url(&address));
+        })
+        .forever();
+        // Something that only pretends to be a picture.
+        let broken = image.clone();
+        Listener::new(&image, "error", move |_| broken.remove()).forever();
+        item.insert_before(&image, item.first_child().as_ref())
+            .map(drop)
+    };
+    let _ = show();
+}
+
+/// The name and the content of a file that has arrived.
+pub fn arrived(id: u32) -> Option<(String, Blob)> {
+    let item = document().get_element_by_id(&file_id(id))?;
+    let content = HERE.with_borrow(|here| here.get(&id).cloned())?;
+    Some((item.get_attribute("data-name")?, content))
+}
+
+/// A size that people can read.
+fn readable(bytes: u64) -> String {
+    #[allow(clippy::cast_precision_loss, reason = "only one digit is shown")]
+    let size = bytes as f64;
+    if bytes < 1_000 {
+        format!("{bytes} bytes")
+    } else if bytes < 1_000_000 {
+        format!("{:.0} KB", size / 1e3)
+    } else if bytes < 1_000_000_000 {
+        format!("{:.1} MB", size / 1e6)
+    } else {
+        format!("{:.1} GB", size / 1e9)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn sizes_can_be_read() {
+        for (bytes, text) in [
+            (0, "0 bytes"),
+            (999, "999 bytes"),
+            (1_000, "1 KB"),
+            (2_345_678, "2.3 MB"),
+            (1_073_741_824, "1.1 GB"),
+        ] {
+            assert_eq!(readable(bytes), text);
+        }
+    }
+
+    #[test]
+    fn a_few_emoji_are_large_and_everything_else_is_text() {
+        for one in EMOJI.split_whitespace() {
+            assert!(is_emoji(one), "{one}");
+        }
+        for text in ["😂😂😂", "👍🏽", "❤️ 🔥", "👨‍👩‍👧"] {
+            assert!(is_emoji(text), "{text}");
+        }
+        for text in ["", " ", "ok 👍", "1", "😂😂😂😂😂😂", "猫"] {
+            assert!(!is_emoji(text), "{text}");
+        }
+    }
+
+    #[test]
+    fn every_emoji_is_there_once() {
+        let mut all: Vec<_> = EMOJI.split_whitespace().collect();
+        let count = all.len();
+        assert!((120..200).contains(&count), "{count}");
+        all.sort_unstable();
+        all.dedup();
+        assert_eq!(all.len(), count);
+    }
+}

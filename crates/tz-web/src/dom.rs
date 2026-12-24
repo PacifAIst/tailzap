@@ -2,8 +2,10 @@
 
 use js_sys::{Function, Promise};
 use wasm_bindgen::prelude::*;
-use wasm_bindgen_futures::JsFuture;
-use web_sys::{Document, Element, EventTarget, HtmlDialogElement, HtmlElement, Window};
+use wasm_bindgen_futures::{JsFuture, spawn_local};
+use web_sys::{
+    Document, Element, EventTarget, HtmlDialogElement, HtmlElement, HtmlVideoElement, Window,
+};
 
 /// Whatever a browser function may throw.
 pub type Result<T = (), E = JsValue> = std::result::Result<T, E>;
@@ -40,6 +42,33 @@ pub fn set(id: &str, name: &str, value: &str) {
     let _ = by_id::<Element>(id).set_attribute(name, value);
 }
 
+/// A new element with a class and some text.
+pub fn make(kind: &str, class: &str, text: &str) -> Result<Element> {
+    let element = document().create_element(kind)?;
+    if !class.is_empty() {
+        element.set_class_name(class);
+    }
+    if !text.is_empty() {
+        element.set_text_content(Some(text));
+    }
+    Ok(element)
+}
+
+/// Changes a number that the style sheet uses, such as `--keyboard`.
+pub fn style(element: &HtmlElement, name: &str, value: &str) {
+    let _ = element.style().set_property(name, value);
+}
+
+/// Whether an object of the browser has something of this name.
+pub fn has(object: &JsValue, name: &str) -> bool {
+    js_sys::Reflect::get(object, &name.into()).is_ok_and(|value| !value.is_undefined())
+}
+
+pub fn is_touch() -> bool {
+    let query = window().match_media("(pointer: coarse)").ok().flatten();
+    query.is_some_and(|query| query.matches())
+}
+
 /// Changes a `data-` attribute of the page. The style sheet decides what that looks like.
 pub fn page(name: &str, value: &str) {
     if let Some(body) = document().body() {
@@ -59,7 +88,7 @@ pub fn is_open(id: &str) -> bool {
 }
 
 pub fn close_dialogs() {
-    for id in ["direct", "settings", "safety", "about"] {
+    for id in ["direct", "settings", "safety", "about", "paste"] {
         by_id::<HtmlDialogElement>(id).close();
     }
 }
@@ -129,4 +158,12 @@ pub fn describe(error: &JsValue) -> String {
         .ok()
         .and_then(|name| name.as_string())
         .unwrap_or_else(|| format!("{error:?}"))
+}
+
+/// Starts a video. It doesn't matter if something else is shown before it could start.
+pub fn play(video: &HtmlVideoElement) {
+    let Ok(started) = video.play() else { return };
+    spawn_local(async move {
+        let _ = wait(started).await;
+    });
 }

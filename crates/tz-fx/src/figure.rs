@@ -33,8 +33,6 @@ pub(crate) enum Figure {
     Link,
     Pendant,
     Bow,
-    /// A head of clay, for the pictures on the buttons.
-    Dummy,
     /// Never seen. They hide what is behind the head and the neck.
     Skull,
     Throat,
@@ -122,7 +120,6 @@ pub(crate) fn build(figure: Figure) -> Vec<Part> {
         Figure::Link => outfit::link(),
         Figure::Pendant => outfit::pendant(),
         Figure::Bow => outfit::bow(),
-        Figure::Dummy => outfit::dummy(),
         Figure::Skull => outfit::skull(),
         Figure::Throat => outfit::throat(),
     }

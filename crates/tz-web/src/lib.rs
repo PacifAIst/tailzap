@@ -1,15 +1,21 @@
 //! The page of tailzap.
 //!
 //! `app` decides what happens. `call` is the connection between the two browsers, `server` the one
-//! to the handshake server, and `keys` the one to the worker that encrypts everything.
+//! to the handshake server, and `keys` the one to the worker that encrypts everything. `mirror`
+//! changes the own picture before it leaves, and `booth` the own voice.
 
 mod app;
+mod booth;
 mod call;
+mod chat;
 mod dom;
 mod event;
+mod files;
 mod keys;
 mod media;
+mod mirror;
 mod over;
+mod phone;
 mod qr;
 mod server;
 mod settings;
@@ -18,7 +24,7 @@ mod splash;
 mod tail;
 mod tray;
 mod turn;
-mod wear;
+mod zap;
 
 use wasm_bindgen::prelude::*;
 

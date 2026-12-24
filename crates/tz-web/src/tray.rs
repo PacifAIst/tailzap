@@ -1,11 +1,17 @@
-//! The two trays over the picture: splashes, and things to wear. At most one of them is open.
+//! The four trays over the picture: splashes, things to wear, backgrounds and voices. At most one of
+//! them is open.
 
 use web_sys::Element;
 
 use crate::dom::{by_id, set, show};
 
 /// Each tray, and the button that opens it.
-const TRAYS: [(&str, &str); 2] = [("tray", "splash"), ("closet", "wear")];
+const TRAYS: [(&str, &str); 4] = [
+    ("tray", "splash"),
+    ("closet", "wear"),
+    ("places", "place"),
+    ("voices", "voice"),
+];
 
 /// Opens a tray, or closes it if it is open. Returns whether it is open now.
 pub fn toggle(name: &str) -> bool {

@@ -4,9 +4,9 @@
   <meta charset="utf-8">
   <title>tailzap: video calls for two</title>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-  <meta name="description" content="Send a link. They tap it. You see each other. No app, no account, and nobody in between.">
+  <meta name="description" content="Send a link. They tap it. You see each other. No account, nobody in between, and locked against quantum computers too.">
   <meta property="og:title" content="Join my video call on tailzap">
-  <meta property="og:description" content="Tap the link and we see each other. No app, no account.">
+  <meta property="og:description" content="Tap the link and we see each other. No account, and nobody in between.">
   <meta name="referrer" content="no-referrer">
   <meta name="theme-color" content="#2b3cff">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -24,44 +24,84 @@
   <svg class="icons" aria-hidden="true">
     <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></symbol>
     <symbol id="i-mic-off" viewBox="0 0 24 24"><path d="M9 9v2a3 3 0 0 0 4.7 2.5M15 10V6a3 3 0 0 0-5.6-1.5M5.5 11.5a6.5 6.5 0 0 0 10.2 5.3M18.5 11.5a6 6 0 0 1-.4 2.2M12 18v3M4 3l16 18"/></symbol>
-    <symbol id="i-camera" viewBox="0 0 24 24"><rect x="3" y="6" width="12.5" height="12" rx="3"/><path d="m15.5 10.500 5.500-3v9l-5.500-3"/></symbol>
-    <symbol id="i-camera-off" viewBox="0 0 24 24"><path d="M9.500 6h3a3 3 0 0 1 3 3v1.500l5.500-3v9l-4-2.200M15 17.300a3 3 0 0 1-2.500.700H6a3 3 0 0 1-3-3V9a3 3 0 0 1 2-2.800M4 3l16 18"/></symbol>
-    <symbol id="i-flip" viewBox="0 0 24 24"><path d="M4 10a8 8 0 0 1 14-3.500L20 9M20 4v5h-5M20 14a8 8 0 0 1-14 3.500L4 15M4 20v-5h5"/></symbol>
-    <symbol id="i-end" viewBox="0 0 24 24"><path d="M3.200 14.800c-.900-1-.900-2.500.200-3.500 4.900-4.400 12.300-4.400 17.200 0 1.100 1 1.100 2.500.200 3.500l-.900 1c-.600.700-1.600.800-2.400.400l-2.300-1.300c-.700-.400-1-1.100-.900-1.900l.100-1.200c-1.600-.500-3.200-.500-4.800 0l.100 1.200c.100.800-.200 1.500-.900 1.900l-2.300 1.300c-.800.400-1.800.300-2.400-.400z"/></symbol>
-    <symbol id="i-send" viewBox="0 0 24 24"><path d="M12 19V5M5.500 11.500 12 5l6.500 6.500"/></symbol>
-    <symbol id="i-tune" viewBox="0 0 24 24"><path d="M4 7h8M18 7h2M4 17h2M12 17h8"/><circle cx="15" cy="7" r="2.600"/><circle cx="9" cy="17" r="2.600"/></symbol>
-    <symbol id="i-splash" viewBox="0 0 24 24"><path d="M10.500 4.500 12.600 9.900 18 12l-5.400 2.100-2.100 5.400-2.100-5.400L3 12l5.400-2.100zM18.500 3v4M16.500 5h4M19 17.500v3M17.500 19h3"/></symbol>
-    <symbol id="i-wear" viewBox="0 0 24 24"><path d="M3 9.500h18M3 9.500v3a4 4 0 0 0 8 0v-.500a1 1 0 0 1 2 0v.500a4 4 0 0 0 8 0v-3"/></symbol>
-    <symbol id="i-sound" viewBox="0 0 24 24"><path d="M4 9.500v5h3.500l4.500 4v-13l-4.500 4zM15.500 9.500a3.500 3.500 0 0 1 0 5M18 7a7.500 7.500 0 0 1 0 10"/></symbol>
-    <symbol id="i-sound-off" viewBox="0 0 24 24"><path d="M4 9.500v5h3.500l4.500 4v-13l-4.500 4zM16 9.500l5 5M21 9.500l-5 5"/></symbol>
+    <symbol id="i-camera" viewBox="0 0 24 24"><rect x="3" y="6" width="12.5" height="12" rx="3"/><path d="m15.5 10.5 5.5-3v9l-5.5-3"/></symbol>
+    <symbol id="i-camera-off" viewBox="0 0 24 24"><path d="M9.5 6h3a3 3 0 0 1 3 3v1.5l5.5-3v9l-4-2.2M15 17.3a3 3 0 0 1-2.5.7H6a3 3 0 0 1-3-3V9a3 3 0 0 1 2-2.8M4 3l16 18"/></symbol>
+    <symbol id="i-flip" viewBox="0 0 24 24"><path d="M4 10a8 8 0 0 1 14-3.5L20 9M20 4v5h-5M20 14a8 8 0 0 1-14 3.5L4 15M4 20v-5h5"/></symbol>
+    <symbol id="i-end" viewBox="0 0 24 24"><path d="M3.2 14.8c-.9-1-.9-2.5.2-3.5 4.9-4.4 12.3-4.4 17.2 0 1.1 1 1.1 2.5.2 3.5l-.9 1c-.6.7-1.6.8-2.4.4l-2.3-1.3c-.7-.4-1-1.1-.9-1.9l.1-1.2c-1.6-.5-3.2-.5-4.8 0l.1 1.2c.1.8-.2 1.5-.9 1.9l-2.3 1.3c-.8.4-1.8.3-2.4-.4z"/></symbol>
+    <symbol id="i-send" viewBox="0 0 24 24"><path d="M12 19V5M5.5 11.5 12 5l6.5 6.5"/></symbol>
+    <symbol id="i-tune" viewBox="0 0 24 24"><path d="M4 7h8M18 7h2M4 17h2M12 17h8"/><circle cx="15" cy="7" r="2.6"/><circle cx="9" cy="17" r="2.6"/></symbol>
+    <symbol id="i-splash" viewBox="0 0 24 24"><path d="M10.5 4.5 12.6 9.9 18 12l-5.4 2.1-2.1 5.4-2.1-5.4L3 12l5.4-2.1zM18.5 3v4M16.5 5h4M19 17.5v3M17.5 19h3"/></symbol>
+    <symbol id="i-wear" viewBox="0 0 24 24"><path d="M3 9.5h18M3 9.5v3a4 4 0 0 0 8 0v-.5a1 1 0 0 1 2 0v.5a4 4 0 0 0 8 0v-3"/></symbol>
+    <symbol id="i-place" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="15" rx="3.5"/><path d="m3.5 16.5 4.8-5 4 4.3 2.7-2.6 5.5 5"/><circle cx="15.5" cy="9" r="1.5"/></symbol>
+    <symbol id="i-voice" viewBox="0 0 24 24"><path d="M3.5 10.5v3M7.3 7.5v9M11 4.5v15M14.8 8.5v7M18.5 6v12M21.5 10.5v3"/></symbol>
+    <symbol id="i-chat" viewBox="0 0 24 24"><path d="M12 4c5 0 9 3.2 9 7.3s-4 7.3-9 7.3c-1 0-2-.1-2.9-.4L4.5 20.5l1-3.9C4 15.2 3 13.4 3 11.3 3 7.2 7 4 12 4z"/><path d="M8.3 11.3h.01M12 11.3h.01M15.7 11.3h.01"/></symbol>
+    <symbol id="i-smile" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 14.2c1 1.4 2.4 2.1 4 2.1s3-.7 4-2.1M9 9.5v.5M15 9.5v.5"/></symbol>
+    <symbol id="i-clip" viewBox="0 0 24 24"><path d="m20 11-8.3 8.3a5 5 0 0 1-7.1-7.1l8.7-8.7a3.4 3.4 0 0 1 4.8 4.8l-8.6 8.6a1.7 1.7 0 0 1-2.4-2.4l7.7-7.7"/></symbol>
+    <symbol id="i-file" viewBox="0 0 24 24"><path d="M13.5 3H7.5a2.5 2.5 0 0 0-2.5 2.5v13A2.5 2.5 0 0 0 7.5 21h9a2.5 2.5 0 0 0 2.5-2.5V8.5zM13.5 3v5.5H19"/></symbol>
+    <symbol id="i-sound" viewBox="0 0 24 24"><path d="M4 9.5v5h3.5l4.5 4v-13l-4.5 4zM15.5 9.5a3.5 3.5 0 0 1 0 5M18 7a7.5 7.5 0 0 1 0 10"/></symbol>
+    <symbol id="i-sound-off" viewBox="0 0 24 24"><path d="M4 9.5v5h3.5l4.5 4v-13l-4.5 4zM16 9.5l5 5M21 9.5l-5 5"/></symbol>
     <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4.5" y="10.5" width="15" height="10.5" rx="3"/><path d="M8 10.5V7.8a4 4 0 0 1 8 0v2.7M12 14.5v2.5"/></symbol>
+    <symbol id="i-direct" viewBox="0 0 24 24"><circle cx="4.5" cy="12" r="2"/><circle cx="19.5" cy="12" r="2"/><path d="M8.5 12h7M13 9l3 3-3 3"/></symbol>
+    <symbol id="i-key" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.6-5.9M20 3.5v4h-4"/><path d="M12 8v4.3l2.8 1.7"/></symbol>
+    <symbol id="i-gone" viewBox="0 0 24 24"><path d="M5 7h14M10 4h4M7 7l.9 11.5A2 2 0 0 0 9.9 20.5h4.2a2 2 0 0 0 2-2L17 7M10.2 11l3.6 5M13.8 11l-3.6 5"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+    <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20.3 4.3 12.5a4.9 4.9 0 0 1 0-6.9 4.9 4.9 0 0 1 6.9 0l.8.8.8-.8a4.9 4.9 0 0 1 6.9 0 4.9 4.9 0 0 1 0 6.9z"/></symbol>
+    <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M14 1.5 3.5 13.8h6.7L8 22.5 20.5 9.6h-7z"/></symbol>
+    <symbol id="i-tail" viewBox="0 0 512 512"><path fill="none" stroke="#ff8a1f" stroke-width="92" stroke-linecap="round" d="M330 560C330 470 118 470 128 356c9-98 214-64 214-178"/><path fill="none" stroke="#e05a00" stroke-width="92" stroke-dasharray="32 62" stroke-dashoffset="-40" d="M330 560C330 470 118 470 128 356c9-98 214-64 214-178"/><path class="tip" fill="#ffe03d" stroke="#ffe03d" stroke-width="16" stroke-linejoin="round" d="M318 214 236 128l72-8-44-88 158 118-72 8 58 66Z"/></symbol>
+    <!-- The four voices -->
+    <symbol id="v-0" viewBox="0 0 48 48"><path d="M24 34c-9-4-14-10-14-17a14 14 0 0 1 28 0c0 7-5 13-14 17z" fill="#ff5fae"/><path d="M24 34c9-4 14-10 14-17A14 14 0 0 0 33 6c3 12-1 22-9 28z" fill="#d43a8a"/><path d="M21 37l3-4 3 4z" fill="#d43a8a"/><path d="M24 37q-4 4 0 9" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round"/><ellipse cx="17" cy="12" rx="2.6" ry="4.2" fill="#fff" opacity=".7" transform="rotate(28 17 12)"/></symbol>
+    <symbol id="v-1" viewBox="0 0 48 48"><circle cx="12" cy="13" r="7" fill="#8a5a30"/><circle cx="36" cy="13" r="7" fill="#8a5a30"/><circle cx="12" cy="13" r="3.5" fill="#e8b98a"/><circle cx="36" cy="13" r="3.5" fill="#e8b98a"/><path d="M24 7c11 0 18 8 18 18s-8 17-18 17S6 35 6 25 13 7 24 7z" fill="#a8703c"/><ellipse cx="24" cy="32" rx="10" ry="8" fill="#f0cfa4"/><path d="M20 28h8l-4 4z" fill="#2b1a10"/><path d="M24 32v3M19 36q5 3 10 0" stroke="#2b1a10" stroke-width="2" fill="none" stroke-linecap="round"/><circle cx="16" cy="22" r="2.4" fill="#2b1a10"/><circle cx="32" cy="22" r="2.4" fill="#2b1a10"/></symbol>
+    <symbol id="v-2" viewBox="0 0 48 48"><path d="M24 4v7" stroke="#9aa2cf" stroke-width="3"/><circle cx="24" cy="5" r="3.5" fill="#e3122d"/><rect x="3" y="20" width="6" height="12" rx="3" fill="#7f88b8"/><rect x="39" y="20" width="6" height="12" rx="3" fill="#7f88b8"/><rect x="7" y="11" width="34" height="31" rx="8" fill="#cfd5f2"/><path d="M33 11h0a8 8 0 0 1 8 8v15a8 8 0 0 1-8 8h-4q8-14 4-31z" fill="#a4add9"/><circle cx="17" cy="23" r="5" fill="#101a3a"/><circle cx="31" cy="23" r="5" fill="#101a3a"/><circle cx="17" cy="23" r="2.2" fill="#3fe0ff"/><circle cx="31" cy="23" r="2.2" fill="#3fe0ff"/><path d="M15 33h18v4H15zM19.5 33v4M24 33v4M28.5 33v4" stroke="#101a3a" stroke-width="1.8" fill="#fff"/></symbol>
+    <symbol id="v-3" viewBox="0 0 48 48"><path d="M2 42 17 14l9 17 6-10 14 21z" fill="#6c84c8"/><path d="m17 14 5.2 9.8-3.7 2.7-2.5-3-3.4 2.3-1.3-.8zM32 21l5 7.5-3 1-2.2-2-3.3 1.2z" fill="#fff"/><path d="M27 12a5 5 0 0 1 5-5M30.5 14.5a2 2 0 0 1 2-2M23.5 9.5a9 9 0 0 1 8.5-7" stroke="#ffe03d" stroke-width="2.8" fill="none" stroke-linecap="round"/></symbol>
   </svg>
 
   <!-- The two people. The own picture moves into the corner when the call starts. Firefox would lay a
        picture-in-picture button over the pictures that takes the taps meant for ours. -->
-  <div class="frame">
+  <div class="frame" id="frame">
     <video id="them" autoplay playsinline disablepictureinpicture></video>
-    <p id="them-dark" class="dark" hidden>Their camera is off</p>
+    <div id="them-dark" class="dark" hidden><svg class="logo"><use href="#i-tail"/></svg><p>Their camera is off</p></div>
     <button id="me-box" class="me" type="button" data-do="swap" aria-label="Swap the two pictures">
+      <span class="dark"><svg class="logo"><use href="#i-tail"/></svg></span>
       <video id="me" autoplay playsinline muted disablepictureinpicture></video>
     </button>
 
-    <!-- The camera's own picture, while the other person sees one with a hat. -->
+    <!-- The camera's own picture, while the other person sees a changed one. -->
     <video id="raw" playsinline muted disablepictureinpicture aria-hidden="true" tabindex="-1"></video>
     <canvas id="fx" aria-hidden="true"></canvas>
 
     <section id="call" aria-label="Call">
-      <button id="lock" class="lock" type="button" data-do="safety" aria-label="Private call. Show the security code">
+      <button id="lock" class="lock" type="button" data-do="safety" aria-label="Locked call. See what keeps it safe">
         <svg viewBox="0 0 48 48" aria-hidden="true">
           <mask id="passed"><circle class="passed" cx="24" cy="24" r="19" pathLength="120"/></mask>
           <circle class="ring" cx="24" cy="24" r="19" pathLength="120"/>
           <circle class="ring lit" cx="24" cy="24" r="19" pathLength="120" mask="url(#passed)"/>
-          <path class="bolt" d="m26.500 12-9 13h6l-2 11 9-13h-6z"/>
+          <path class="bolt" d="m26.5 12-9 13h6l-2 11 9-13h-6z"/>
         </svg>
-        <span>Private</span>
+        <span><strong id="lock-word">Locked</strong><small id="lock-note">Key 1</small></span>
       </button>
+      <div id="compare" class="compare" role="group" aria-label="Security code" hidden>
+        <p>Do they see the same digits? <strong id="compare-code"></strong></p>
+        <button class="small" type="button" data-do="same">Yes</button>
+        <button class="small" type="button" data-do="different">No</button>
+      </div>
       <p id="call-note" class="note" role="status"></p>
       <ol id="words" class="words" aria-live="polite"></ol>
+    </section>
+
+  </div>
+
+  <!-- The buttons, in a layer of their own: they also show while someone waits for the other person. -->
+  <div class="deck">
+    <svg class="strike" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-bolt"/></svg>
+    <!-- What you can do to the other person, and to your own picture and voice -->
+    <div id="fun" class="fun">
+      <button class="zap" type="button" data-do="zap" id="zap" aria-label="Zap them: shakes their screen"><svg class="wait" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="21" pathLength="100"/></svg><svg class="bolt"><use href="#i-bolt"/></svg></button>
+      <button class="round" type="button" data-do="tray" id="splash" aria-expanded="false" aria-controls="tray" aria-label="Splashes"><svg><use href="#i-splash"/></svg></button>
+      <button class="round" type="button" data-do="wear" id="wear" aria-expanded="false" aria-controls="closet" aria-label="Things to wear"><svg><use href="#i-wear"/></svg></button>
+      <button class="round" type="button" data-do="place" id="place" aria-expanded="false" aria-controls="places" aria-label="Backgrounds"><svg><use href="#i-place"/></svg></button>
+      <button class="round" type="button" data-do="voice" id="voice" aria-expanded="false" aria-controls="voices" aria-label="Voices"><svg><use href="#i-voice"/></svg></button>
+
       <div id="tray" class="tray" hidden>
         <button type="button" data-do="splash-0" id="splash-0" aria-label="Red hearts"><canvas></canvas></button>
         <button type="button" data-do="splash-1" id="splash-1" aria-label="Clapping hands"><canvas></canvas></button>
@@ -71,7 +111,7 @@
         <button type="button" data-do="splash-5" id="splash-5" aria-label="Our icon"><canvas></canvas></button>
         <button type="button" data-do="splash-6" id="splash-6" aria-label="Smile"><canvas></canvas></button>
         <button type="button" data-do="splash-7" id="splash-7" aria-label="Goodbye"><canvas></canvas></button>
-        <button type="button" data-do="hush" id="hush" class="hush" aria-pressed="false" aria-label="Turn splash sounds off"><svg><use href="#i-sound"/></svg> Sounds</button>
+        <button type="button" data-do="hush" id="hush" class="plain" aria-pressed="false" aria-label="Turn sounds off"><svg><use href="#i-sound"/></svg> Sounds</button>
       </div>
       <div id="closet" class="tray" hidden>
         <button type="button" data-do="wear-0" id="wear-0" aria-pressed="false" aria-label="Top hat"><canvas></canvas></button>
@@ -86,26 +126,58 @@
         <button type="button" data-do="wear-9" id="wear-9" aria-pressed="false" aria-label="Rosy cheeks"><canvas></canvas></button>
         <button type="button" data-do="wear-10" id="wear-10" aria-pressed="false" aria-label="Gold chain"><canvas></canvas></button>
         <button type="button" data-do="wear-11" id="wear-11" aria-pressed="false" aria-label="Bow tie"><canvas></canvas></button>
-        <button type="button" data-do="undress" id="undress" class="hush" hidden>Take everything off</button>
+        <button type="button" data-do="undress" id="undress" class="plain" hidden>Take everything off</button>
         <p id="closet-note" role="status"></p>
       </div>
-      <form id="say" class="say" autocomplete="off">
-        <input id="say-text" maxlength="300" placeholder="Say something" aria-label="Message" enterkeyhint="send">
-        <button class="round zap" type="submit" aria-label="Send"><svg><use href="#i-send"/></svg></button>
-      </form>
-      <div class="tools">
-        <button class="round zap" type="button" data-do="tray" id="splash" aria-expanded="false" aria-controls="tray" aria-label="Splashes"><svg><use href="#i-splash"/></svg></button>
-        <button class="round" type="button" data-do="wear" id="wear" aria-expanded="false" aria-controls="closet" aria-label="Things to wear"><svg><use href="#i-wear"/></svg></button>
-        <button class="round" type="button" data-do="mic" id="mic" aria-pressed="false" aria-label="Mute"><svg><use href="#i-mic"/></svg></button>
-        <button class="round" type="button" data-do="camera" id="camera" aria-pressed="false" aria-label="Turn camera off"><svg><use href="#i-camera"/></svg></button>
-        <button class="round" type="button" data-do="flip" id="flip" aria-label="Use the other camera" hidden><svg><use href="#i-flip"/></svg></button>
-        <button class="round stop" type="button" data-do="end" aria-label="Hang up"><svg><use href="#i-end"/></svg></button>
+      <div id="places" class="tray" hidden>
+        <button type="button" data-do="place-0" id="place-0" aria-pressed="false" aria-label="Blurred room"><span class="soft"></span></button>
+        <button type="button" data-do="place-1" id="place-1" aria-pressed="false" aria-label="Under water"><img src="places/water.svg" alt="" loading="lazy"></button>
+        <button type="button" data-do="place-2" id="place-2" aria-pressed="false" aria-label="Beach"><img src="places/beach.svg" alt="" loading="lazy"></button>
+        <button type="button" data-do="place-3" id="place-3" aria-pressed="false" aria-label="Jaén Cathedral"><img src="places/jaen.svg" alt="" loading="lazy"></button>
+        <button type="button" data-do="place-4" id="place-4" aria-pressed="false" aria-label="Olive groves"><img src="places/olives.svg" alt="" loading="lazy"></button>
+        <button type="button" data-do="place-5" id="place-5" aria-pressed="false" aria-label="Snow"><img src="places/snow.svg" alt="" loading="lazy"></button>
+        <button type="button" data-do="place-6" id="place-6" aria-pressed="false" aria-label="Space"><img src="places/space.svg" alt="" loading="lazy"></button>
+        <button type="button" data-do="place-7" id="place-7" aria-pressed="false" aria-label="Party"><img src="places/party.svg" alt="" loading="lazy"></button>
+        <button type="button" data-do="home-again" id="home-again" class="plain" hidden>My real background</button>
+        <p id="places-note" role="status"></p>
       </div>
-    </section>
+      <div id="voices" class="tray two" hidden>
+        <button type="button" data-do="voice-0" id="voice-0" aria-pressed="false"><svg><use href="#v-0"/></svg>High</button>
+        <button type="button" data-do="voice-1" id="voice-1" aria-pressed="false"><svg><use href="#v-1"/></svg>Deep</button>
+        <button type="button" data-do="voice-2" id="voice-2" aria-pressed="false"><svg><use href="#v-2"/></svg>Robot</button>
+        <button type="button" data-do="voice-3" id="voice-3" aria-pressed="false"><svg><use href="#v-3"/></svg>Echo</button>
+        <button type="button" data-do="own-voice" id="own-voice" class="plain" hidden>My own voice</button>
+        <p id="voices-note" role="status">Just for fun. It doesn’t hide who you are.</p>
+      </div>
+    </div>
+
+    <div id="bar" class="bar">
+      <button class="round" type="button" data-do="chat" id="chat-open" aria-expanded="false" aria-controls="chat" aria-label="Chat and files"><svg><use href="#i-chat"/></svg><b id="unread" hidden></b></button>
+      <button class="round" type="button" data-do="mic" id="mic" aria-pressed="false" aria-label="Mute"><svg><use href="#i-mic"/></svg></button>
+      <button class="round" type="button" data-do="camera" id="camera" aria-pressed="false" aria-label="Turn camera off"><svg><use href="#i-camera"/></svg></button>
+      <button class="round" type="button" data-do="flip" id="flip" aria-label="Use the other camera" hidden><svg><use href="#i-flip"/></svg></button>
+      <button class="round stop" type="button" data-do="end" id="end" aria-label="Hang up"><svg><use href="#i-end"/></svg></button>
+    </div>
   </div>
+
+  <section id="chat" class="chat" aria-label="Chat and files" hidden>
+    <header><h2>Chat</h2><button class="round clear" type="button" data-do="chat" aria-label="Close chat"><svg><use href="#i-close"/></svg></button></header>
+    <ol id="talk" class="talk" aria-live="polite">
+      <li class="safe"><svg><use href="#i-lock"/></svg>Only the two of you can read this. Messages and files go straight across, locked like the call. Nothing is kept when you leave.</li>
+    </ol>
+    <div id="emoji" class="emoji" hidden></div>
+    <form id="say" class="say" autocomplete="off">
+      <button class="round clear" type="button" data-do="emoji" id="emoji-open" aria-expanded="false" aria-controls="emoji" aria-label="Emoji"><svg><use href="#i-smile"/></svg></button>
+      <input id="say-text" maxlength="2000" placeholder="Say something" aria-label="Message" enterkeyhint="send">
+      <button class="round clear" type="button" data-do="attach" aria-label="Send a file"><svg><use href="#i-clip"/></svg></button>
+      <button class="round go" type="submit" aria-label="Send"><svg><use href="#i-send"/></svg></button>
+    </form>
+    <input id="files" type="file" multiple hidden aria-label="Files to send">
+  </section>
 
   <header class="top">
     <span class="name">tailzap</span>
+    <a class="donate" href="https://whydonate.com/fundraising/support-100-free-open-source-github-repositories" target="_blank" rel="noopener noreferrer"><svg><use href="#i-heart"/></svg>Donate</a>
     <button class="round clear" type="button" data-do="settings" aria-label="Connection settings"><svg><use href="#i-tune"/></svg></button>
   </header>
 
@@ -118,15 +190,34 @@
     <section id="home">
       <h1>Video calls for two.</h1>
       <p>Send a link. They tap it. You see each other.</p>
-      <button class="big" type="button" data-do="start">Start a call</button>
-      <button class="link" type="button" data-do="about">How private is it?</button>
+      <div class="starts">
+        <button class="big" type="button" data-do="start">Start a call</button>
+        <button class="big hollow" type="button" data-do="start-dark"><svg class="logo"><use href="#i-tail"/></svg>Start without video</button>
+      </div>
+      <button class="link in-app" type="button" data-do="paste">I have a link</button>
+      <ul class="badges" aria-label="What keeps your call safe">
+        <li><svg><use href="#i-direct"/></svg>No server in between</li>
+        <li><svg><use href="#i-lock"/></svg>Locked twice</li>
+        <li><svg><use href="#i-key"/></svg>New keys every 2 min</li>
+        <li><svg><use href="#i-gone"/></svg>Nothing is stored</li>
+      </ul>
+      <button class="link" type="button" data-do="about">See every safety measure</button>
     </section>
 
     <section id="join">
       <h1>You’re invited to a video call.</h1>
       <p>It’s just the two of you. There’s nothing to install.</p>
-      <button class="big" type="button" data-do="join">Join with video</button>
-      <button class="link" type="button" data-do="about">How private is it?</button>
+      <div class="starts">
+        <button class="big" type="button" data-do="join">Join with video</button>
+        <button class="big hollow" type="button" data-do="join-dark"><svg class="logo"><use href="#i-tail"/></svg>Join without video</button>
+      </div>
+      <ul class="badges" aria-label="What keeps your call safe">
+        <li><svg><use href="#i-direct"/></svg>No server in between</li>
+        <li><svg><use href="#i-lock"/></svg>Locked twice</li>
+        <li><svg><use href="#i-key"/></svg>New keys every 2 min</li>
+        <li><svg><use href="#i-gone"/></svg>Nothing is stored</li>
+      </ul>
+      <button class="link" type="button" data-do="about">See every safety measure</button>
     </section>
 
     <section id="invite">
@@ -150,6 +241,7 @@
             <svg id="qr" role="img" aria-label="QR code with your link"></svg>
             <figcaption>Or let them scan it with their camera.</figcaption>
           </figure>
+          <p class="hint"><svg><use href="#i-lock"/></svg>The link holds the key to your call. Our server never sees that part, so nobody else can join.</p>
         </div>
         <p id="status" role="status">Waiting for them to open it</p>
         <button class="link" type="button" data-do="leave">Cancel</button>
@@ -161,6 +253,12 @@
       <p id="over-text"></p>
       <button class="big" type="button" id="over-first"></button>
       <button class="link" type="button" id="over-second"></button>
+      <div id="got" class="got" hidden>
+        <h2>Files from this call</h2>
+        <ul id="got-files"></ul>
+        <p>They are gone when you leave this page. Save what you want to keep.</p>
+      </div>
+      <p id="over-safe" class="hint" hidden><svg><use href="#i-gone"/></svg>The keys are erased and nothing was stored.</p>
     </section>
 
     <section id="old">
@@ -204,28 +302,53 @@
     </form>
   </dialog>
 
+  <!-- For the app: a link that came by message. -->
+  <dialog id="paste" aria-labelledby="paste-title">
+    <h2 id="paste-title">Paste the link</h2>
+    <label>The link they sent you<input id="paste-text" type="url" spellcheck="false" autocapitalize="off" autocomplete="off"></label>
+    <p id="paste-problem" class="problem" role="alert"></p>
+    <div class="answers">
+      <button class="big" type="button" data-do="paste-open">Open</button>
+      <button class="link" type="button" data-do="close">Cancel</button>
+    </div>
+  </dialog>
+
+  <!-- During a call: what protects it right now. -->
   <dialog id="safety" aria-labelledby="safety-title">
-    <h2 id="safety-title">Only the two of you</h2>
+    <h2 id="safety-title" tabindex="-1" autofocus>Only the two of you</h2>
     <p>Read these six digits to each other. If you both see the same ones, nobody is in between.</p>
     <p id="code" class="code"></p>
-    <dl>
-      <dt>Our keys</dt><dd>X25519 with ML-KEM-1024, new every 2 minutes. This is key <span id="key-number">1</span>.</dd>
-      <dt>Your browser’s own encryption, underneath</dt><dd id="dtls"></dd>
-      <dt>Connection</dt><dd id="route"></dd>
-      <dt>Your picture</dt><dd id="sent"></dd>
-    </dl>
-    <div class="answers"><button class="big" type="button" data-do="close">Close</button></div>
+    <ul class="facts">
+      <li><svg><use href="#i-direct"/></svg><div><strong>Connection</strong><span id="route"></span></div></li>
+      <li><svg><use href="#i-lock"/></svg><div><strong>Our lock</strong><span>X25519 with ML-KEM-1024, made to resist quantum computers too. ChaCha20-Poly1305 on every frame, message and file.</span></div></li>
+      <li><svg><use href="#i-key"/></svg><div><strong>New keys</strong><span>Every 2 minutes. This is key <b id="key-number">1</b>. Old ones are erased.</span></div></li>
+      <li><svg><use href="#i-lock"/></svg><div><strong>Your browser’s own lock, underneath</strong><span id="dtls"></span></div></li>
+      <li><svg><use href="#i-sound"/></svg><div><strong>Sound that tells nothing</strong><span id="steady"></span></div></li>
+      <li><svg><use href="#i-gone"/></svg><div><strong>Nothing is stored</strong><span>No account, no log, no recording. Chat and files are gone when you leave.</span></div></li>
+      <li><svg><use href="#i-camera"/></svg><div><strong>Your picture</strong><span id="sent"></span></div></li>
+    </ul>
+    <div class="answers"><button class="big" type="button" data-do="close">Close</button><button class="link" type="button" data-do="about">See every safety measure</button></div>
   </dialog>
 
   <dialog id="about" aria-labelledby="about-title">
-    <h2 id="about-title">How private is it?</h2>
-    <p>Picture, sound and messages go straight from your browser to theirs. They are locked twice: once by the browser, and once by tailzap with keys that are made to resist quantum computers too. Those keys change every two minutes.</p>
-    <p>The link holds the secret, so send it only to the person you want to see. While you two are connected, nobody else can use it.</p>
-    <p>Our server only helps the two browsers find each other. It sees that two devices asked for the same room, and their IP addresses. It keeps no log.</p>
-    <p>Hats and glasses are put on right on your device. Nothing about your face is sent or kept.</p>
-    <p>As in any direct call, the other person’s browser learns your IP address. To hide it, use your own TURN server in the connection settings.</p>
+    <h2 id="about-title" tabindex="-1" autofocus>What keeps you safe</h2>
+    <ul class="facts">
+      <li><svg><use href="#i-direct"/></svg><div><strong>No server in between</strong><span>Picture, sound, messages and files go straight from your device to theirs. Our server only introduces you to each other.</span></div></li>
+      <li><svg><use href="#i-lock"/></svg><div><strong>Locked twice</strong><span>Once by the browser, and again by tailzap with X25519 and ML-KEM-1024. An attacker has to break all of it, and one part is made to resist quantum computers.</span></div></li>
+      <li><svg><use href="#i-key"/></svg><div><strong>New keys every 2 minutes</strong><span>A stolen key would open about two minutes of the call. Old keys are erased.</span></div></li>
+      <li><svg><use href="#i-clip"/></svg><div><strong>The link is the key</strong><span>It holds a secret of 32 random bytes that browsers never send to a server. While you two are connected, nobody else can use it.</span></div></li>
+      <li><svg><use href="#i-check"/></svg><div><strong>You can check it</strong><span>Six digits on both screens prove that nobody sits in between.</span></div></li>
+      <li><svg><use href="#i-gone"/></svg><div><strong>Nothing is stored</strong><span>No account, no log, no recording. Chat and files are gone when you close the page.</span></div></li>
+      <li><svg><use href="#i-wear"/></svg><div><strong>Your face stays with you</strong><span>Hats, backgrounds and voices are made on your own device. With a background on, your real room is never sent.</span></div></li>
+      <li><svg><use href="#i-file"/></svg><div><strong>Files need your yes</strong><span>Nothing is sent before you accept it, and tailzap warns you about files that can start a program.</span></div></li>
+      <li><svg><use href="#i-sound"/></svg><div><strong>Sound that tells nothing</strong><span>All sound packets have the same size, so nobody can guess words from their length.</span></div></li>
+      <li class="in-app"><svg><use href="#i-check"/></svg><div><strong>The page is inside the app</strong><span>No server can hand you a changed one.</span></div></li>
+      <li><svg><use href="#i-tune"/></svg><div><strong>TLS 1.3 only, and nothing from other sites</strong><span>No trackers, no ads, no outside code.</span></div></li>
+    </ul>
+    <h3>What it can’t hide</h3>
+    <p>As in any direct call, the other person learns your IP address. To hide it, use your own TURN server in the connection settings. Our server sees that two IP addresses wanted the same room, and keeps no log of it. Nobody outside the project has reviewed the encryption yet.</p>
     <p><a href="https://github.com/PacifAIst/tailzap" target="_blank" rel="noopener noreferrer">Read the source code</a></p>
-    <div class="answers"><button class="big" type="button" data-do="close">Close</button></div>
+    <div class="answers"><button class="big" type="button" data-do="close">Close</button><a class="donate" href="https://whydonate.com/fundraising/support-100-free-open-source-github-repositories" target="_blank" rel="noopener noreferrer"><svg><use href="#i-heart"/></svg>Donate</a></div>
   </dialog>
 
   <noscript><p class="noscript">tailzap needs JavaScript and WebAssembly to encrypt your call.</p></noscript>

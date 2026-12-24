@@ -16,11 +16,14 @@ pub enum Reason {
     Expired,
     Elsewhere,
     Unsafe,
+    /// The two people saw different digits.
+    Different,
     NoServer,
     NoKeys,
     NoHttps,
     InsideApp,
-    NoCamera(Problem),
+    /// Without the second one, the person only wanted to be heard.
+    NoCamera(Problem, bool),
 }
 
 /// A button: its words, and what it does.
@@ -94,6 +97,12 @@ impl Reason {
                 ("Make a new link", "start"),
                 Some(HOME),
             ),
+            Self::Different => (
+                "Good that you checked.",
+                "The digits were not the same, so someone may be in between. Make a new link and send it another way.",
+                ("Make a new link", "start"),
+                Some(HOME),
+            ),
             Self::NoServer => (
                 "tailzap can’t reach its server.",
                 "Check your internet connection, then try again.",
@@ -118,7 +127,7 @@ impl Reason {
                 ("Copy the link", "copy-invitation"),
                 None,
             ),
-            Self::NoCamera(problem) => camera_words(problem),
+            Self::NoCamera(problem, only_sound) => camera_words(problem, only_sound),
         }
     }
 
@@ -137,8 +146,20 @@ impl Reason {
     }
 }
 
-fn camera_words(problem: Problem) -> (&'static str, &'static str, Button, Option<Button>) {
+fn camera_words(
+    problem: Problem,
+    only_sound: bool,
+) -> (&'static str, &'static str, Button, Option<Button>) {
     let (title, text) = match problem {
+        Problem::Blocked if only_sound => (
+            "tailzap can’t hear you yet.",
+            "Your browser blocks the microphone for this site. Allow it in the site settings, then try again. If you opened the link inside another app, open it in Safari or Chrome instead.",
+        ),
+        Problem::Missing if only_sound => ("No microphone here.", "Connect one, then try again."),
+        Problem::Busy if only_sound => (
+            "Another program is using your microphone.",
+            "Close that program, then try again.",
+        ),
         Problem::Blocked => (
             "tailzap can’t see you yet.",
             "Your browser blocks the camera or the microphone for this site. Allow both in the site settings, then try again. If you opened the link inside another app, open it in Safari or Chrome instead.",

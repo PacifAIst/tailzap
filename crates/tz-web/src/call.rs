@@ -14,7 +14,6 @@ use web_sys::{
 use crate::dom::{Listener, Result, now, wait};
 use crate::event::{Event, Events};
 use crate::keys::Keys;
-use crate::media::Media;
 use crate::settings::Settings;
 
 pub enum News {
@@ -26,6 +25,10 @@ pub enum News {
     Open,
     /// A message from the channel. Still sealed.
     Message(Vec<u8>),
+    /// A piece of a file from its own channel. Still sealed.
+    Piece(Vec<u8>),
+    /// There is room for more pieces.
+    Room,
     /// The other side has closed the connection.
     Closed,
 }
@@ -33,11 +36,16 @@ pub enum News {
 /// How the call travels.
 pub struct Route {
     pub relayed: bool,
-    /// The version of the browser's own encryption underneath ours.
-    pub dtls: &'static str,
+    /// The browser's own encryption underneath ours.
+    pub dtls: String,
     /// The size of the picture that this side sends, and how many leave per second.
     pub sent: Option<[f64; 3]>,
+    /// Whether all packets of the own sound have the same size, see [`quiet`].
+    pub steady: bool,
 }
+
+/// The browser says so when less than this many bytes of files wait to leave.
+const ROOM: u32 = 256 * 1_024;
 
 /// The connection of one call. Closes when dropped.
 pub struct Call {
@@ -49,6 +57,8 @@ pub struct Call {
     pub theirs: MediaStream,
     connection: RtcPeerConnection,
     channel: RtcDataChannel,
+    files: RtcDataChannel,
+    sound: Option<RtcRtpSender>,
     picture: Option<RtcRtpSender>,
     /// How many bytes have arrived, and when the last ones did.
     received: f64,
@@ -67,20 +77,27 @@ impl Call {
         // One port for everything. That connects faster, and routers have less to get wrong.
         config.set_bundle_policy(RtcBundlePolicy::MaxBundle);
         let connection = RtcPeerConnection::new_with_configuration(&config)?;
-        // Both sides open the same channel, so nobody has to announce it.
-        let init = RtcDataChannelInit::new();
-        init.set_negotiated(true);
-        init.set_id(0);
-        let channel = connection.create_data_channel_with_data_channel_dict("tailzap", &init);
-        channel.set_binary_type(RtcDataChannelType::Arraybuffer);
+        // Both sides open the same channels, so nobody has to announce them.
+        let open = |id, name| {
+            let init = RtcDataChannelInit::new();
+            init.set_negotiated(true);
+            init.set_id(id);
+            let channel = connection.create_data_channel_with_data_channel_dict(name, &init);
+            channel.set_binary_type(RtcDataChannelType::Arraybuffer);
+            channel
+        };
+        let (channel, files) = (open(0, "tailzap"), open(1, "files"));
+        files.set_buffered_amount_low_threshold(ROOM);
         let theirs = MediaStream::new()?;
-        let listeners = listen(events, number, &connection, &channel, &theirs);
+        let listeners = listen(events, number, &connection, [&channel, &files], &theirs);
         Ok(Self {
             first,
             number: 0,
             theirs,
             connection,
             channel,
+            files,
+            sound: None,
             picture: None,
             received: 0.0,
             heard: now(),
@@ -89,26 +106,26 @@ impl Call {
     }
 
     /// First side: offers a connection. Returns the details for the other browser.
-    pub async fn offer(&mut self, keys: &Keys, media: &Media) -> Result<String> {
+    pub async fn offer(&mut self, keys: &Keys, own: Own<'_>) -> Result<String> {
         for kind in ["audio", "video"] {
             let init = RtcRtpTransceiverInit::new();
             init.set_direction(RtcRtpTransceiverDirection::Sendrecv);
             let line = self
                 .connection
                 .add_transceiver_with_str_and_init(kind, &init);
-            self.fill(&line, keys, media).await?;
+            self.fill(&line, keys, own).await?;
         }
         self.describe(&RtcOfferOptions::new()).await
     }
 
     /// Second side: takes an offer. Returns the details for the other browser.
-    pub async fn answer(&mut self, offer: &str, keys: &Keys, media: &Media) -> Result<String> {
+    pub async fn answer(&mut self, offer: &str, keys: &Keys, own: Own<'_>) -> Result<String> {
         self.accept(RtcSdpType::Offer, offer).await?;
         if self.picture.is_none() {
             for line in self.connection.get_transceivers() {
                 let line: RtcRtpTransceiver = line.unchecked_into();
                 line.set_direction(RtcRtpTransceiverDirection::Sendrecv);
-                self.fill(&line, keys, media).await?;
+                self.fill(&line, keys, own).await?;
             }
         }
         let answer = wait(self.connection.create_answer()).await?;
@@ -118,7 +135,7 @@ impl Call {
     /// Takes the other browser's details.
     pub async fn accept(&self, kind: RtcSdpType, details: &str) -> Result {
         let description = RtcSessionDescriptionInit::new(kind);
-        description.set_sdp(details);
+        description.set_sdp(&quiet(details));
         wait(self.connection.set_remote_description(&description))
             .await
             .map(drop)
@@ -152,7 +169,7 @@ impl Call {
     }
 
     /// Puts sound or picture on one line of the call, through the encryption.
-    async fn fill(&mut self, line: &RtcRtpTransceiver, keys: &Keys, media: &Media) -> Result {
+    async fn fill(&mut self, line: &RtcRtpTransceiver, keys: &Keys, own: Own<'_>) -> Result {
         let (sender, receiver) = (line.sender(), line.receiver());
         let kind = receiver.track().kind();
         // First of all, so that no frame ever takes another way.
@@ -165,9 +182,10 @@ impl Call {
         let track = if kind == "video" {
             prefer_formats(line);
             self.picture = Some(sender.clone());
-            media.shown()
+            own.picture
         } else {
-            media.sound.as_ref()
+            self.sound = Some(sender.clone());
+            own.sound
         };
         // The browser keeps lips and voice together if both belong to one stream.
         if let Ok(set) = Reflect::get(&sender, &"setStreams".into())
@@ -181,6 +199,13 @@ impl Call {
     /// Changes the picture that the other person sees.
     pub async fn show(&self, track: Option<&MediaStreamTrack>) {
         if let Some(sender) = &self.picture {
+            let _ = wait(sender.replace_track(track)).await;
+        }
+    }
+
+    /// Changes the sound that the other person hears.
+    pub async fn speak(&self, track: Option<&MediaStreamTrack>) {
+        if let Some(sender) = &self.sound {
             let _ = wait(sender.replace_track(track)).await;
         }
     }
@@ -202,6 +227,28 @@ impl Call {
         if self.channel.ready_state() == RtcDataChannelState::Open {
             let _ = self.channel.send_with_u8_array(message);
         }
+    }
+
+    /// Sends a sealed piece of a file.
+    pub fn send_piece(&self, piece: &[u8]) {
+        if self.files.ready_state() == RtcDataChannelState::Open {
+            let _ = self.files.send_with_u8_array(piece);
+        }
+    }
+
+    /// How many bytes of files wait to leave.
+    pub fn queued(&self) -> f64 {
+        self.files.buffered_amount().into()
+    }
+
+    /// Whether files can be sent now.
+    pub fn takes_files(&self) -> bool {
+        self.files.ready_state() == RtcDataChannelState::Open
+    }
+
+    /// For [`loudness`].
+    pub fn connection(&self) -> RtcPeerConnection {
+        Clone::clone(&self.connection)
     }
 
     pub fn is_connected(&self) -> bool {
@@ -253,26 +300,91 @@ impl Call {
                 let end = find(&|entry| id.is_some() && text(entry, "id") == id);
                 end.and_then(|end| text(end, "candidateType")).as_deref() == Some("relay")
             });
-        let dtls = match text(transport, "tlsVersion").as_deref() {
+        let mut dtls = match text(transport, "tlsVersion").as_deref() {
             Some("FEFC") => "DTLS 1.3",
             Some("FEFD") => "DTLS 1.2",
             _ => "DTLS",
+        }
+        .to_owned();
+        // How it agreed on its key, if the browser tells.
+        if let Some(group) = text(transport, "tlsGroup").filter(|group| !group.is_empty()) {
+            dtls += " with ";
+            dtls += &group;
+        }
+        let leaving = |kind: &str| {
+            find(&|entry| {
+                text(entry, "type").as_deref() == Some("outbound-rtp")
+                    && text(entry, "kind").as_deref() == Some(kind)
+            })
         };
-        let picture = find(&|entry| {
-            text(entry, "type").as_deref() == Some("outbound-rtp")
-                && text(entry, "kind").as_deref() == Some("video")
-        });
+        let picture = leaving("video");
         let number = |name: &str| Reflect::get(picture?, &name.into()).ok()?.as_f64();
         let sent = match ["frameWidth", "frameHeight", "framesPerSecond"].map(number) {
             [Some(wide), Some(high), Some(speed)] => Some([wide, high, speed]),
             _ => None,
         };
+        let codec = leaving("audio").and_then(|sound| text(sound, "codecId"));
+        let codec = find(&|entry| codec.is_some() && text(entry, "id") == codec);
+        let words = codec.and_then(|codec| text(codec, "sdpFmtpLine"));
         Some(Route {
             relayed,
             dtls,
             sent,
+            steady: words.is_some_and(|words| words.contains("cbr=1")),
         })
     }
+}
+
+/// The sound and the picture that this side sends when the call starts.
+#[derive(Clone, Copy)]
+pub struct Own<'a> {
+    pub sound: Option<&'a MediaStreamTrack>,
+    pub picture: Option<&'a MediaStreamTrack>,
+}
+
+/// Makes the sound tell nothing to people who watch the packets go by, although they can't open them.
+///
+/// Normally, a loud moment gives larger packets than a quiet one, and a number outside of the
+/// encryption says how loud it is. Whole phrases have been guessed from that. So all packets get the
+/// same size, and that number is left out. A browser sends what the other side asks for, so both
+/// sides change what they have received before they use it.
+fn quiet(details: &str) -> String {
+    let opus = details.lines().find_map(|line| {
+        let (number, name) = line.strip_prefix("a=rtpmap:")?.split_once(' ')?;
+        name.starts_with("opus/").then_some(number)
+    });
+    let opus = opus.map(|number| format!("a=fmtp:{number} "));
+    let mut out = String::with_capacity(details.len() + 8);
+    for line in details.lines() {
+        if line.starts_with("a=extmap:") && line.ends_with("ssrc-audio-level") {
+            continue;
+        }
+        out += line;
+        let is_opus = opus
+            .as_ref()
+            .is_some_and(|start| line.starts_with(start.as_str()));
+        if is_opus && !line.contains("cbr=1") {
+            out += ";cbr=1";
+        }
+        out += "\r\n";
+    }
+    out
+}
+
+/// How loud the other person is right now, from 0 to 1. Asks the browser, because nothing on the way
+/// says so.
+pub async fn loudness(connection: &RtcPeerConnection) -> f64 {
+    let Ok(report) = wait(connection.get_stats()).await else {
+        return 0.0;
+    };
+    let entries = report.unchecked_into::<Map>().values().into_iter();
+    let level = entries.flatten().find_map(|entry| {
+        let is_sound = text(&entry, "type")? == "inbound-rtp" && text(&entry, "kind")? == "audio";
+        let level = Reflect::get(&entry, &"audioLevel".into()).ok()?.as_f64()?;
+        is_sound.then_some(level)
+    });
+    // Voices are much quieter than the loudest possible sound.
+    (level.unwrap_or_default() * 6.0).min(1.0)
 }
 
 /// One value of a report, if it is text.
@@ -283,6 +395,7 @@ fn text(entry: &JsValue, name: &str) -> Option<String> {
 impl Drop for Call {
     fn drop(&mut self) {
         self.listeners.clear();
+        self.files.close();
         self.channel.close();
         self.connection.close();
     }
@@ -297,7 +410,7 @@ fn listen(
     events: &Events,
     number: u32,
     connection: &RtcPeerConnection,
-    channel: &RtcDataChannel,
+    [channel, files]: [&RtcDataChannel; 2],
     theirs: &MediaStream,
 ) -> Vec<Listener> {
     let tell = || {
@@ -305,6 +418,12 @@ fn listen(
         move |news| events.send(Event::Call(number, news))
     };
     let (address, state, open, message, closed) = (tell(), tell(), tell(), tell(), tell());
+    let (piece, room) = (tell(), tell());
+    let bytes = |event: JsValue| {
+        let data = event.unchecked_into::<MessageEvent>().data();
+        data.dyn_into::<ArrayBuffer>()
+            .map(|bytes| Uint8Array::new(&bytes).to_vec())
+    };
     // Streams have a function of their own called `clone`, which makes a new stream. Not this one.
     let (this, theirs) = (connection.clone(), Clone::clone(theirs));
     vec![
@@ -324,12 +443,17 @@ fn listen(
         }),
         Listener::new(channel, "open", move |_| open(News::Open)),
         Listener::new(channel, "message", move |event| {
-            let data = event.unchecked_into::<MessageEvent>().data();
-            if let Ok(bytes) = data.dyn_into::<ArrayBuffer>() {
-                message(News::Message(Uint8Array::new(&bytes).to_vec()));
+            if let Ok(bytes) = bytes(event) {
+                message(News::Message(bytes));
             }
         }),
         Listener::new(channel, "close", move |_| closed(News::Closed)),
+        Listener::new(files, "message", move |event| {
+            if let Ok(bytes) = bytes(event) {
+                piece(News::Piece(bytes));
+            }
+        }),
+        Listener::new(files, "bufferedamountlow", move |_| room(News::Room)),
     ]
 }
 
@@ -356,4 +480,25 @@ fn prefer_formats(line: &RtcRtpTransceiver) {
         }
     }
     line.set_codec_preferences(&formats);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::quiet;
+
+    #[test]
+    fn sound_packets_tell_nothing() {
+        let details = "v=0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111 63\r\n\
+            a=extmap:1 urn:ietf:params:rtp-hdrext:ssrc-audio-level\r\n\
+            a=extmap:2 http://www.webrtc.org/experiments/rtp-hdrext/abs-send-time\r\n\
+            a=rtpmap:111 opus/48000/2\r\na=fmtp:111 minptime=10;useinbandfec=1\r\n\
+            a=rtpmap:63 red/48000/2\r\na=fmtp:63 111/111\r\n";
+        let quiet_details = quiet(details);
+        assert!(!quiet_details.contains("audio-level"));
+        assert!(quiet_details.contains("abs-send-time\r\n"));
+        assert!(quiet_details.contains("a=fmtp:111 minptime=10;useinbandfec=1;cbr=1\r\n"));
+        assert!(quiet_details.contains("a=fmtp:63 111/111\r\n"));
+        assert_eq!(quiet(&quiet_details), quiet_details, "twice is once");
+        assert_eq!(quiet("v=0\r\n"), "v=0\r\n");
+    }
 }

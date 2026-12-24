@@ -9,6 +9,8 @@ const STUN: &str = "stun:stun.cloudflare.com:3478";
 const PLACE: &str = "tailzap.settings";
 const SKIP: &str = "tailzap.skip-notice";
 const QUIET: &str = "tailzap.quiet";
+const BACKDROP: &str = "tailzap.backdrop";
+const DARK: &str = "tailzap.dark";
 
 /// How this browser finds a way to the other one.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -184,6 +186,22 @@ pub fn skip_notice() {
     tick(SKIP, true);
 }
 
+/// Whether the person wanted no camera in this tab. When the page is loaded again in the middle of
+/// something, the camera must not go on by itself.
+pub fn is_dark() -> bool {
+    session().is_some_and(|place| matches!(place.get_item(DARK), Ok(Some(_))))
+}
+
+pub fn keep_dark(dark: bool) {
+    if let Some(place) = session() {
+        let _ = if dark {
+            place.set_item(DARK, "1")
+        } else {
+            place.remove_item(DARK)
+        };
+    }
+}
+
 /// Whether splashes make no sound.
 pub fn is_quiet() -> bool {
     is_ticked(QUIET)
@@ -191,6 +209,21 @@ pub fn is_quiet() -> bool {
 
 pub fn keep_quiet(quiet: bool) {
     tick(QUIET, quiet);
+}
+
+/// The background of the last call. Someone who hid their room once wants it hidden the next time too,
+/// from the first moment.
+pub fn backdrop() -> Option<u8> {
+    local()?.get_item(BACKDROP).ok()??.parse().ok()
+}
+
+pub fn keep_backdrop(backdrop: Option<u8>) {
+    if let Some(place) = local() {
+        let _ = match backdrop {
+            Some(number) => place.set_item(BACKDROP, &number.to_string()),
+            None => place.remove_item(BACKDROP),
+        };
+    }
 }
 
 fn is_ticked(name: &str) -> bool {

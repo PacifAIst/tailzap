@@ -1,6 +1,6 @@
-//! Runs a network.
+//! Runs a face network.
 //!
-//! This is not a general engine. Our two networks repeat one block: look at the neighbours of a
+//! This is not a general engine. Both face networks repeat one block: look at the neighbours of a
 //! point, mix the layers of the point, add what was there before, and shrink negative numbers. So
 //! that is done in one go, row by row, and everything it needs stays close to the processor.
 
@@ -17,13 +17,13 @@ const LANES: usize = 8;
 pub(crate) struct Picture {
     pub(crate) wide: usize,
     pub(crate) high: usize,
-    layers: usize,
+    pub(crate) layers: usize,
     edge: usize,
-    data: Vec<Eight>,
+    pub(crate) data: Vec<Eight>,
 }
 
 impl Picture {
-    fn new(shape: &[usize], edge: usize) -> Option<Self> {
+    pub(crate) fn new(shape: &[usize], edge: usize) -> Option<Self> {
         let [1, high, wide, layers] = *shape else {
             return None;
         };
@@ -38,17 +38,23 @@ impl Picture {
     }
 
     /// How many groups of eight layers a point has.
-    fn groups(&self) -> usize {
+    pub(crate) fn groups(&self) -> usize {
         self.layers.div_ceil(LANES)
     }
 
     /// The distance from one row to the next.
-    fn row(&self) -> usize {
+    pub(crate) fn row(&self) -> usize {
         (self.wide + 2 * self.edge) * self.groups()
     }
 
-    fn at(&self, x: usize, y: usize) -> usize {
+    pub(crate) fn at(&self, x: usize, y: usize) -> usize {
         (y + self.edge) * self.row() + (x + self.edge) * self.groups()
+    }
+
+    /// Where the row `y` is, without the edge.
+    pub(crate) fn line(&self, y: usize) -> std::ops::Range<usize> {
+        let start = self.at(0, y);
+        start..start + self.wide * self.groups()
     }
 
     /// All layers of one point.
@@ -66,9 +72,9 @@ impl Picture {
 
 /// Turns the numbers of one point into others: every result is a sum of all numbers, each times its
 /// own weight.
-struct Mix {
+pub(crate) struct Mix {
     /// How many numbers go in.
-    count: usize,
+    pub(crate) count: usize,
     /// For every eight results, one after the other: the weights of the first number, the second...
     weights: Vec<Eight>,
     start: Vec<Eight>,
@@ -78,7 +84,7 @@ struct Mix {
 
 impl Mix {
     /// `weights` has all weights of the first result, then all of the second.
-    fn new(weights: &[f32], start: &[f32], slope: Option<&[f32]>) -> Self {
+    pub(crate) fn new(weights: &[f32], start: &[f32], slope: Option<&[f32]>) -> Self {
         let results = start.len();
         let count = weights.len() / results;
         let mut packed = vec![[0.0; LANES]; count * results.div_ceil(LANES)];
@@ -98,7 +104,7 @@ impl Mix {
     /// Handles a row. Each point takes `stride` numbers of `from`. `before` is added to the results,
     /// and may have fewer groups per point.
     #[cfg_attr(target_arch = "wasm32", target_feature(enable = "simd128"))]
-    fn run(
+    pub(crate) fn run(
         &self,
         from: &[f32],
         stride: usize,
@@ -178,16 +184,26 @@ fn eights(numbers: &[f32]) -> Vec<Eight> {
     numbers.chunks(LANES).map(fill).collect()
 }
 
-/// A window of 3 by 3 points that looks at every layer for itself.
-struct Look {
-    /// For every eight layers, the weights of the nine points.
-    weights: Vec<[Eight; 9]>,
+/// A window that looks at every layer for itself.
+pub(crate) struct Look {
+    /// How many points it has along each side.
+    size: usize,
+    /// For every eight layers, the weights of all its points.
+    weights: Vec<Eight>,
     start: Vec<Eight>,
     stride: usize,
+    /// How many points before the picture the first window starts.
+    back: usize,
 }
 
 impl Look {
-    fn new(weights: &[f32], start: &[f32], stride: usize) -> Self {
+    pub(crate) fn new(
+        weights: &[f32],
+        start: &[f32],
+        size: usize,
+        stride: usize,
+        back: usize,
+    ) -> Self {
         let layers = start.len();
         let weight = |group: usize, point: usize, lane: usize| {
             let layer = group * LANES + lane;
@@ -197,29 +213,39 @@ impl Look {
                 0.0
             }
         };
-        let group = |group| {
-            std::array::from_fn(|point| std::array::from_fn(|lane| weight(group, point, lane)))
-        };
+        let groups = 0..layers.div_ceil(LANES);
         Self {
-            weights: (0..layers.div_ceil(LANES)).map(group).collect(),
+            size,
+            weights: groups
+                .flat_map(|group| (0..size * size).map(move |point| (group, point)))
+                .map(|(group, point)| std::array::from_fn(|lane| weight(group, point, lane)))
+                .collect(),
             start: eights(start),
             stride,
+            back,
         }
     }
 
     /// Makes the row `y` of the result.
+    pub(crate) fn run(&self, from: &Picture, y: usize, to: &mut [Eight]) {
+        match self.size {
+            3 => self.slide::<3>(from, y, to),
+            _ => self.slide::<5>(from, y, to),
+        }
+    }
+
     #[cfg_attr(target_arch = "wasm32", target_feature(enable = "simd128"))]
-    fn run(&self, from: &Picture, y: usize, to: &mut [Eight]) {
+    fn slide<const SIZE: usize>(&self, from: &Picture, y: usize, to: &mut [Eight]) {
         let groups = self.start.len();
-        // A window that moves by two points hangs over the edge only at the right and the bottom.
-        let back = usize::from(self.stride == 1);
-        let first = from.at(0, y * self.stride) - back * (from.row() + groups);
+        let first = from.at(0, y * self.stride) - self.back * (from.row() + groups);
+        let every: [usize; SIZE] = std::array::from_fn(|row| row);
         for (x, to) in to.chunks_exact_mut(groups).enumerate() {
             let left = first + x * self.stride * groups;
-            let rows = [0, 1, 2].map(|row| &from.data[left + row * from.row()..][..3 * groups]);
-            for (at, to) in to.iter_mut().enumerate() {
-                let (weights, mut sum) = (&self.weights[at], Lanes::load(&self.start[at]));
-                for (row, weights) in rows.iter().zip(weights.as_chunks::<3>().0) {
+            let rows = every.map(|row| &from.data[left + row * from.row()..][..SIZE * groups]);
+            let weights = self.weights.chunks_exact(SIZE * SIZE);
+            for ((at, to), weights) in to.iter_mut().enumerate().zip(weights) {
+                let mut sum = Lanes::load(&self.start[at]);
+                for (row, weights) in rows.iter().zip(weights.as_chunks::<SIZE>().0) {
                     for (column, weights) in weights.iter().enumerate() {
                         let numbers = Lanes::load(&row[column * groups + at]);
                         sum = sum.plus_product(numbers, Lanes::load(weights));
@@ -307,7 +333,10 @@ impl Net {
                     return None;
                 }
                 let (weights, start) = (model.numbers(look.from[1]), model.numbers(look.from[2]));
-                let look_at = Look::new(&weights, &start, look.stride());
+                // A window that moves by two points hangs over the edge only at the right and the
+                // bottom.
+                let back = usize::from(look.stride() == 1);
+                let look_at = Look::new(&weights, &start, 3, look.stride(), back);
                 (
                     look.from[0],
                     Work::Block {
@@ -409,7 +438,7 @@ impl Net {
 }
 
 /// Puts all numbers of every window in a row one after the other.
-fn gather(
+pub(crate) fn gather(
     from: &Picture,
     size: usize,
     stride: usize,

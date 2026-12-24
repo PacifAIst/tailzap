@@ -1,7 +1,43 @@
-//! What the page and the face tracker say to each other. Every message is a list of numbers.
+//! What the page and the tracker say to each other.
 //!
-//! The page cuts the part of a picture that the tracker wants to see ([`Look`]). The tracker answers
-//! where the head is, and which part of the next picture it wants ([`Seen`]).
+//! First the page says what the tracker should be able to do ([`Skill`]). The tracker loads what it
+//! needs for that and then says the same word back.
+//!
+//! For every picture, the page sends three things: numbers ([`Look`]), the part of the picture around
+//! the face, and the whole picture. The last two may be missing. The tracker answers with where the
+//! head is and which part of the next picture it wants ([`Seen`]), and with a mask that says which
+//! points belong to a person. Either is missing if nobody has asked for it.
+
+/// Something that the tracker can do.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Skill {
+    /// Follow a face.
+    Face,
+    /// Cut people out of the picture.
+    Person,
+}
+
+impl Skill {
+    /// The word for it.
+    #[must_use]
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Face => "face",
+            Self::Person => "person",
+        }
+    }
+
+    /// The skill with this name.
+    #[must_use]
+    pub fn from_name(name: &str) -> Option<Self> {
+        [Self::Face, Self::Person]
+            .into_iter()
+            .find(|skill| skill.name() == name)
+    }
+}
+
+/// How many points the whole picture and the mask have along each side.
+pub const MASK: u32 = 256;
 
 /// Cameras don't say how strongly they zoom. This is typical for phones: at this many times the
 /// longer side of the picture, one centimetre looks as large as one point of it.
@@ -34,7 +70,7 @@ pub struct Head {
     pub near: [[f32; 3]; 4],
 }
 
-/// To the tracker, together with the red, green, blue and one unused byte of every point of the cut.
+/// To the tracker, together with the red, green, blue and one unused byte of every point.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Look {
     /// What was cut.
@@ -143,6 +179,14 @@ impl Seen {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn skills_have_names() {
+        for skill in [Skill::Face, Skill::Person] {
+            assert_eq!(Skill::from_name(skill.name()), Some(skill));
+        }
+        assert_eq!(Skill::from_name("juggling"), None);
+    }
 
     #[test]
     fn messages_come_back_as_they_were() {

@@ -30,16 +30,17 @@ pub struct Picture {
 /// Sound and picture of this side. Either can be missing.
 pub struct Media {
     pub sound: Option<MediaStreamTrack>,
+    /// The same sound with another voice.
+    pub voiced: Option<MediaStreamTrack>,
     pub picture: Option<Picture>,
-    /// The same picture with a hat on, while something is worn.
+    /// The same picture with a hat on, or with something else behind the person.
     pub dressed: Option<MediaStreamTrack>,
 }
 
 impl Media {
-    /// The picture that both people see.
-    pub fn shown(&self) -> Option<&MediaStreamTrack> {
-        let picture = self.picture.as_ref()?;
-        Some(self.dressed.as_ref().unwrap_or(&picture.track))
+    /// The sound that the other person hears.
+    pub fn heard(&self) -> Option<&MediaStreamTrack> {
+        self.voiced.as_ref().or(self.sound.as_ref())
     }
 }
 
@@ -57,8 +58,12 @@ impl Drop for Media {
     }
 }
 
-/// Asks for both, and makes do with one if the device has only one.
-pub async fn open() -> Result<Media, Problem> {
+/// Asks for both, and makes do with one if the device has only one. Without `picture`, the camera is
+/// never even asked for.
+pub async fn open(picture: bool) -> Result<Media, Problem> {
+    if !picture {
+        return Ok(sort(&ask(&format!("{{{SOUND}}}")).await?));
+    }
     let mut problem = match ask(&format!("{{{SOUND},{}}}", camera(true))).await {
         Ok(stream) => return Ok(sort(&stream)),
         Err(Problem::Blocked) => return Err(Problem::Blocked),
@@ -121,6 +126,7 @@ fn sort(stream: &MediaStream) -> Media {
             track: smooth(track),
             front: true,
         }),
+        voiced: None,
         dressed: None,
     }
 }

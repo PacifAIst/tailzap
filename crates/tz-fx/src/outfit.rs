@@ -440,16 +440,6 @@ pub(crate) fn bow() -> Vec<Part> {
     ]
 }
 
-/// A head of clay, for the pictures on the buttons.
-pub(crate) fn dummy() -> Vec<Part> {
-    let middle = v(0., 0., -3.);
-    let eyes = [-1.0, 1.0].map(|side| v(side * 2.7, 2.4, 4.3));
-    vec![
-        part(0xff_cf_2e, &egg(middle, v(8.4, 9.6, 8.3)), middle, 10.2, 26),
-        balls(DARK, eyes.into_iter(), 0.8),
-    ]
-}
-
 /// What hides the parts behind the head. A little smaller than a real head, so that nothing that
 /// lies on the face disappears in it.
 pub(crate) fn skull() -> Vec<Part> {

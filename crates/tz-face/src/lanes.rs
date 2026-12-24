@@ -7,8 +7,8 @@ pub(crate) type Eight = [f32; 8];
 #[cfg(target_arch = "wasm32")]
 mod vectors {
     use core::arch::wasm32::{
-        f32x4, f32x4_add, f32x4_extract_lane as lane, f32x4_lt, f32x4_mul, f32x4_pmax, f32x4_splat,
-        v128, v128_bitselect,
+        f32x4, f32x4_add, f32x4_extract_lane as lane, f32x4_lt, f32x4_mul, f32x4_pmax, f32x4_pmin,
+        f32x4_splat, v128, v128_bitselect,
     };
 
     use super::Eight;
@@ -67,6 +67,23 @@ mod vectors {
             Self(f32x4_pmax(self.0, other.0), f32x4_pmax(self.1, other.1))
         }
 
+        #[inline]
+        #[target_feature(enable = "simd128")]
+        pub(crate) fn times(self, other: Self) -> Self {
+            Self(f32x4_mul(self.0, other.0), f32x4_mul(self.1, other.1))
+        }
+
+        /// Lifts numbers below zero to zero, and cuts off what is above `most`.
+        #[inline]
+        #[target_feature(enable = "simd128")]
+        pub(crate) fn within(self, most: f32) -> Self {
+            let (zero, most) = (f32x4_splat(0.0), f32x4_splat(most));
+            Self(
+                f32x4_pmin(f32x4_pmax(self.0, zero), most),
+                f32x4_pmin(f32x4_pmax(self.1, zero), most),
+            )
+        }
+
         /// Multiplies the negative numbers with `slope`.
         #[inline]
         #[target_feature(enable = "simd128")]
@@ -114,6 +131,14 @@ mod vectors {
 
         pub(crate) fn largest(self, other: Self) -> Self {
             Self(from_fn(|n| self.0[n].max(other.0[n])))
+        }
+
+        pub(crate) fn times(self, other: Self) -> Self {
+            Self(from_fn(|n| self.0[n] * other.0[n]))
+        }
+
+        pub(crate) fn within(self, most: f32) -> Self {
+            Self(self.0.map(|n| n.clamp(0.0, most)))
         }
 
         pub(crate) fn shrink(self, slope: Self) -> Self {

@@ -1,31 +1,44 @@
 //! The page as a whole: what happens after a tap, a message or a lost connection.
+//!
+//! This file is about getting together and staying together. `studio` changes the own picture and
+//! sound, and `talk` is what the two people do with each other: messages, files, splashes and zaps.
+
+mod studio;
+mod talk;
+
+use std::cell::Cell;
+use std::rc::Rc;
 
 use futures_util::StreamExt as _;
 use tz_crypto::{Entropy as _, LinkError, LinkSecret, SystemEntropy};
-use tz_fx::Item;
 use tz_wire::keys::{Order, Report};
 use tz_wire::room::closed;
+use tz_wire::voice::Voice;
+use wasm_bindgen::prelude::Closure;
 use wasm_bindgen::{JsCast, JsValue};
 use wasm_bindgen_futures::spawn_local;
 use web_sys::{
-    Element, HtmlButtonElement, HtmlInputElement, HtmlVideoElement, MediaStream,
-    RtcPeerConnectionState, RtcSdpType, ShareData, WakeLockType,
+    Element, File, FileList, HtmlButtonElement, HtmlElement, HtmlInputElement, HtmlVideoElement,
+    ResizeObserver, RtcPeerConnectionState, RtcSdpType, ShareData, WakeLockType,
 };
 
-use crate::call::{self, Call};
+use crate::booth::Booth;
+use crate::call::{self, Call, Own};
 use crate::dom::{
-    Listener, Result, by_id, close_dialogs, document, is_open, now, open_dialog, page, set,
-    set_text, show, sleep, wait, window,
+    Listener, Result, by_id, close_dialogs, document, has, is_open, is_touch, now, open_dialog,
+    page, play, set, set_text, show, sleep, style, wait, window,
 };
 use crate::event::{Event, Events};
+use crate::files::Files;
 use crate::keys::Keys;
-use crate::media::{self, Media, Picture, Problem};
+use crate::media::{self, Media, Problem};
+use crate::mirror::Mirror;
 use crate::over::Reason;
 use crate::server::{self, Server};
 use crate::settings::{self, Settings};
+use crate::sound::Speaker;
 use crate::splash::Splashes;
-use crate::wear::{self, Closet};
-use crate::{qr, tail, tray, turn};
+use crate::{chat, phone, qr, tail, tray, turn, zap};
 
 /// Where the link is kept until the tab is closed, so that reloading the page doesn't lose it.
 const LINK: &str = "tailzap.link";
@@ -46,15 +59,6 @@ const OFFER_MS: f64 = 1_500.0;
 /// That takes about a million tries, so a few are enough for bad luck and too few for that.
 const MAX_TRIES: u32 = 8;
 
-/// The first byte of what the two pages say to each other during a call.
-const BYE: u8 = 1;
-const TEXT: u8 = 2;
-/// One more byte follows: 1 if the microphone is on, plus 2 if the camera is on.
-const SENSES: u8 = 3;
-/// One more byte follows: the number of the splash.
-const SPLASH: u8 = 4;
-/// Splashes that come faster than this are ignored, on both sides.
-const SPLASH_MS: f64 = 300.0;
 /// Two taps within this time are one double tap.
 const DOUBLE_TAP_MS: f64 = 330.0;
 /// Phones may cut the connections of a page that was in the background for longer than this.
@@ -110,25 +114,52 @@ struct App {
     /// The kind of network, if the browser tells: "wifi" or "cellular".
     network: Option<String>,
     has_key: bool,
-    /// Whether the other person's microphone is on.
+    /// The number of the current key, and since when both sides use it.
+    key_since: Option<f64>,
+    key_number: u32,
+
+    /// Whether the other person's microphone and camera are on.
     audible: bool,
+    visible: bool,
     /// The 3D figures, and when this side and the other one sent the last one.
     splashes: Option<Splashes>,
     splashed: f64,
     surprised: f64,
-    /// Splashes make no sound.
+    /// When this side and the other one zapped last.
+    zapped: f64,
+    struck: f64,
+    speaker: Option<Speaker>,
+    /// Splashes and zaps make no sound.
     quiet: bool,
-    /// Things to wear, once the person has asked for them.
-    closet: Option<Closet>,
-    /// Something is worn, but there is no face.
-    faceless: bool,
+    files: Files,
+    unread: u32,
+
+    /// The person wants no camera, also in the next call.
+    start_dark: bool,
+    /// The person wants their room hidden. As long as this is set, the camera's own picture never
+    /// leaves, whatever else goes wrong.
+    hides: bool,
     muted: bool,
     dark: bool,
     front: bool,
+    /// Something is wrong with the own picture or voice.
+    trouble: &'static str,
+    /// Changes the own picture, once the person has asked for that.
+    mirror: Option<Mirror>,
+    /// Changes the own voice, once the person has asked for that.
+    booth: Option<Booth>,
+    voice: Option<Voice>,
+    /// The voices are being loaded.
+    opening: bool,
+    /// For how many seconds the browser has stopped the changed voice.
+    asleep: u32,
+    /// Whether anybody still wants to know how loud the other person is.
+    listening: Rc<Cell<bool>>,
 }
 
 /// Runs the page until it is closed.
 pub async fn run() {
+    phone::start();
     tail::start();
     if !supported() {
         return page("stage", "old");
@@ -176,11 +207,6 @@ fn supported() -> bool {
     .all(|name| has(&window(), name))
 }
 
-/// Whether an object of the browser has something of this name.
-fn has(object: &JsValue, name: &str) -> bool {
-    js_sys::Reflect::get(object, &name.into()).is_ok_and(|value| !value.is_undefined())
-}
-
 /// Turns taps, keys and changes of the page into events.
 fn listen(events: &Events) {
     let send = events.clone();
@@ -208,10 +234,13 @@ fn listen(events: &Events) {
         send.send(Event::Do("settings-save".to_owned()));
     })
     .forever();
-    // Tap twice on the picture for hearts, once to close the tray.
-    let (send, last) = (events.clone(), std::cell::Cell::new(f64::MIN));
+    // Tap twice on the picture for hearts, once to close what is open.
+    let (send, last) = (events.clone(), Cell::new(f64::MIN));
     Listener::new(&by_id("them"), "pointerup", move |_| {
         tray::close();
+        if chat::is_open() && is_touch() {
+            send.send(Event::Do("chat".to_owned()));
+        }
         if now() - last.replace(now()) < DOUBLE_TAP_MS {
             last.set(f64::MIN);
             send.send(Event::Do("splash-0".to_owned()));
@@ -220,8 +249,11 @@ fn listen(events: &Events) {
     .forever();
     let send = events.clone();
     Listener::new(&window(), "hashchange", move |_| send.send(Event::Address)).forever();
+    listen_for_files(events);
+    follow_the_keyboard();
+    fit_the_pictures();
 
-    let (send, left) = (events.clone(), std::cell::Cell::new(0.0));
+    let (send, left) = (events.clone(), Cell::new(0.0));
     Listener::new(&document(), "visibilitychange", move |_| {
         if document().hidden() {
             left.set(now());
@@ -238,6 +270,94 @@ fn listen(events: &Events) {
             .and_then(|body| body.get_attribute("data-stage"));
         if stage.as_deref() == Some("call") {
             event.unchecked_into::<web_sys::Event>().prevent_default();
+        }
+    })
+    .forever();
+}
+
+/// Files come from the button, or are dropped or pasted onto the page.
+fn listen_for_files(events: &Events) {
+    let send = |events: &Events, list: Option<FileList>| {
+        let list = list.map_or_else(Vec::new, |list| {
+            (0..list.length())
+                .filter_map(|at| list.item(at))
+                .collect::<Vec<File>>()
+        });
+        if !list.is_empty() {
+            events.send(Event::Files(list));
+        }
+    };
+    let picked = events.clone();
+    Listener::new(&by_id("files"), "change", move |_| {
+        let field: HtmlInputElement = by_id("files");
+        send(&picked, field.files());
+        // The same file again is another choice.
+        field.set_value("");
+    })
+    .forever();
+    // Without this, a browser would open the file in place of the call.
+    Listener::new(&document(), "dragover", |event| {
+        event.unchecked_into::<web_sys::Event>().prevent_default();
+    })
+    .forever();
+    let dropped = events.clone();
+    Listener::new(&document(), "drop", move |event| {
+        let event = event.unchecked_into::<web_sys::DragEvent>();
+        event.prevent_default();
+        send(
+            &dropped,
+            event.data_transfer().and_then(|data| data.files()),
+        );
+    })
+    .forever();
+    let pasted = events.clone();
+    Listener::new(&document(), "paste", move |event| {
+        let event = event.unchecked_into::<web_sys::ClipboardEvent>();
+        let files = event.clipboard_data().and_then(|data| data.files());
+        send(&pasted, files);
+    })
+    .forever();
+}
+
+/// Pictures fill their place. But a vertical one on a wide screen would only show a nose, so it's shown
+/// as a whole.
+fn fit_the_pictures() {
+    let fit = |video: &HtmlVideoElement| {
+        let shape = f64::from(video.video_height()) / f64::from(video.video_width().max(1));
+        let place = f64::from(video.client_height()) / f64::from(video.client_width().max(1));
+        // The part of its height that would remain.
+        let whole = place < 0.6 * shape;
+        let _ = video.set_attribute("data-fit", if whole { "whole" } else { "full" });
+    };
+    let videos = ["them", "me"].map(by_id::<HtmlVideoElement>);
+    let both = videos.clone();
+    let look = Closure::<dyn Fn()>::new(move || both.iter().for_each(fit));
+    if let Ok(observer) = ResizeObserver::new(look.as_ref().unchecked_ref()) {
+        for video in &videos {
+            observer.observe(video);
+        }
+    }
+    look.forget();
+    for video in videos {
+        let this = video.clone();
+        Listener::new(&video, "resize", move |_| fit(&this)).forever();
+    }
+}
+
+/// On iPhones, the keyboard covers the page instead of making it smaller.
+fn follow_the_keyboard() {
+    let Some(view) = window().visual_viewport() else {
+        return;
+    };
+    let this = view.clone();
+    Listener::new(&view, "resize", move |_| {
+        let all = window().inner_height().ok().and_then(|high| high.as_f64());
+        let hidden = all.unwrap_or_default() - this.height() * this.scale();
+        let root = document().document_element();
+        if let Some(root) = root.and_then(|root| root.dyn_into::<HtmlElement>().ok()) {
+            // Small differences are bars of the browser.
+            let hidden = if hidden > 90.0 { hidden } else { 0.0 };
+            style(&root, "--keyboard", &format!("{hidden:.0}px"));
         }
     })
     .forever();
@@ -267,16 +387,31 @@ impl App {
             failed: false,
             network: None,
             has_key: false,
+            key_since: None,
+            key_number: 0,
             audible: true,
+            visible: true,
             splashes: None,
-            splashed: 0.0,
-            surprised: 0.0,
+            splashed: f64::MIN,
+            surprised: f64::MIN,
+            zapped: f64::MIN,
+            struck: f64::MIN,
+            speaker: None,
             quiet: settings::is_quiet(),
-            closet: None,
-            faceless: false,
+            files: Files::default(),
+            unread: 0,
+            start_dark: settings::is_dark(),
+            hides: settings::backdrop().is_some(),
             muted: false,
             dark: false,
             front: true,
+            trouble: "",
+            mirror: None,
+            booth: None,
+            voice: None,
+            opening: false,
+            asleep: 0,
+            listening: Rc::default(),
         }
     }
 
@@ -288,6 +423,9 @@ impl App {
             Event::Away => self.show_plain(true).await,
             Event::Back(away) => {
                 self.show_plain(false).await;
+                if let Some(booth) = &self.booth {
+                    booth.wake();
+                }
                 if away > AWAY_MS && self.server.is_some() {
                     self.connect();
                 }
@@ -302,7 +440,13 @@ impl App {
             }
             Event::Call(number, news) if number == self.call_number => self.call_news(news),
             Event::Server(..) | Event::Call(..) => {}
-            Event::Closet(news) => self.closet_news(news).await,
+            Event::Mirror(news) => self.mirror_news(news).await,
+            Event::Booth(booth) => self.has_booth(booth).await,
+            Event::Files(files) => self.offer(files),
+            Event::Read(id, at, bytes) => self.has_read(id, at, bytes),
+            Event::Loud(level) => {
+                style(&by_id("them-dark"), "--loud", &format!("{level:.2}"));
+            }
             Event::TurnTested(result) => {
                 set_text("test-result", result);
             }
@@ -399,10 +543,14 @@ impl App {
 
     async fn act(&mut self, name: &str) {
         match name {
-            "start" if settings::notice_skipped() || !self.settings.turn.is_empty() => {
-                self.invite();
+            "start" | "start-dark" => {
+                self.want_dark(name == "start-dark");
+                if settings::notice_skipped() || !self.settings.turn.is_empty() {
+                    self.invite();
+                } else {
+                    open_dialog("direct");
+                }
             }
-            "start" => open_dialog("direct"),
             "direct-ok" | "direct-settings" => {
                 if by_id::<HtmlInputElement>("direct-skip").checked() {
                     settings::skip_notice();
@@ -414,11 +562,15 @@ impl App {
                     self.open_settings();
                 }
             }
-            "join" | "again" => self.enter(),
+            "join" | "join-dark" => {
+                self.want_dark(name == "join-dark");
+                self.enter();
+            }
+            "again" => self.enter(),
             "copy" => self.copy().await,
             "share" => self.share().await,
             "copy-invitation" => {
-                let _ = wait(window().navigator().clipboard().write_text(&self.address())).await;
+                copy(&self.address()).await;
                 set_text("over-first", "Copied");
             }
             "leave" | "home" => {
@@ -427,7 +579,7 @@ impl App {
                 self.go(Stage::Home);
             }
             "end" => {
-                self.say(&[BYE]);
+                self.say(&[talk::BYE]);
                 // The goodbye needs a moment to leave.
                 sleep(200).await;
                 self.end(Reason::Ended);
@@ -436,7 +588,10 @@ impl App {
                 open_dialog("safety");
                 self.show_route().await;
             }
-            "about" => open_dialog("about"),
+            "about" => {
+                close_dialogs();
+                open_dialog("about");
+            }
             "settings" => self.open_settings(),
             "settings-save" => match Settings::from_form() {
                 Ok(settings) => {
@@ -459,60 +614,23 @@ impl App {
                 }
                 Err(problem) => set_text("settings-problem", problem),
             },
+            "paste" => {
+                set_text("paste-problem", "");
+                by_id::<HtmlInputElement>("paste-text").set_value("");
+                open_dialog("paste");
+            }
+            "paste-open" => {
+                let link = by_id::<HtmlInputElement>("paste-text").value();
+                if !phone::open(link.trim()) {
+                    set_text("paste-problem", "This is not a tailzap link.");
+                }
+            }
             "close" => close_dialogs(),
             "reload" => {
                 let _ = window().location().reload();
             }
-            _ => self.act_in_call(name).await,
-        }
-    }
-
-    async fn act_in_call(&mut self, name: &str) {
-        match name {
-            "mic" => self.mute(!self.muted),
-            "camera" => self.darken(!self.dark).await,
-            "flip" if !self.dark => {
-                self.front = !self.front;
-                self.want_picture().await;
-            }
-            "swap" => {
-                let swapped = document()
-                    .body()
-                    .and_then(|body| body.get_attribute("data-swap"));
-                page(
-                    "swap",
-                    if swapped.as_deref() == Some("yes") {
-                        "no"
-                    } else {
-                        "yes"
-                    },
-                );
-            }
-            "tray" => {
-                tray::toggle("tray");
-            }
-            "wear" => self.open_closet(),
-            "undress" => self.change_clothes(None).await,
-            name if name.starts_with("wear-") => {
-                let number = name["wear-".len()..].parse();
-                if let Some(item) = number.ok().and_then(Item::from_number) {
-                    self.change_clothes(Some(item)).await;
-                }
-            }
-            "hush" => {
-                self.quiet = !self.quiet;
-                settings::keep_quiet(self.quiet);
-                self.show_quiet();
-            }
-            name if name.starts_with("splash-") => {
-                let number = name["splash-".len()..].parse();
-                if let (Ok(number), true) = (number, now() - self.splashed > SPLASH_MS) {
-                    self.splashed = now();
-                    self.say(&[SPLASH, number]);
-                    self.splash(number);
-                }
-            }
-            _ => {}
+            _ if self.act_in_studio(name).await => {}
+            _ => self.act_in_talk(name).await,
         }
     }
 
@@ -524,8 +642,7 @@ impl App {
     }
 
     async fn copy(&self) {
-        let copied = wait(window().navigator().clipboard().write_text(&self.address())).await;
-        if copied.is_err() {
+        if !copy(&self.address()).await {
             // Old way: select the text, so that the person can copy it.
             by_id::<HtmlInputElement>("link").select();
             return;
@@ -536,6 +653,10 @@ impl App {
     }
 
     async fn share(&self) {
+        if phone::is_app() {
+            phone::share(&self.address());
+            return;
+        }
         let data = ShareData::new();
         data.set_title("Video call on tailzap");
         data.set_url(&self.address());
@@ -570,15 +691,25 @@ impl App {
                 set("qr", "viewBox", &format!("0 0 {size} {size}"));
                 by_id::<Element>("qr").set_inner_html(&format!("<path d=\"{path}\"/>"));
             }
-            show("share", has(&window().navigator(), "share") && is_touch());
+            show("share", phone::can_share() && is_touch());
         }
         if self.media.is_some() {
             return self.connect();
         }
-        set_text("status", "Allow the camera and the microphone");
+        let picture = self.prepare_mirror() && !self.start_dark;
+        self.show_camera_button(!picture);
+        set_text(
+            "status",
+            if picture {
+                "Allow the camera and the microphone"
+            } else {
+                "Allow the microphone"
+            },
+        );
+        page("camera", if picture { "" } else { "off" });
         let events = self.events.clone();
         // The question can stay open for long. Other things must go on meanwhile.
-        spawn_local(async move { events.send(Event::Media(media::open().await)) });
+        spawn_local(async move { events.send(Event::Media(media::open(picture).await)) });
     }
 
     fn has_media(&mut self, answer: Result<Media, Problem>) {
@@ -587,14 +718,19 @@ impl App {
             return;
         }
         match answer {
-            Ok(media) => {
+            Ok(mut media) => {
+                if self.dark || self.is_stuck() {
+                    media.picture = None;
+                }
+                self.show_camera_button(media.picture.is_none());
                 self.media = Some(media);
                 self.dress();
                 self.show_me();
+                self.take_voice();
                 self.mute(self.muted);
                 self.connect();
             }
-            Err(problem) => self.end(Reason::NoCamera(problem)),
+            Err(problem) => self.end(Reason::NoCamera(problem, self.start_dark)),
         }
     }
 
@@ -667,10 +803,11 @@ impl App {
         if self.tries > MAX_TRIES {
             return self.end(Reason::Blocked);
         }
-        let (Some(link), Some(media)) = (&self.link, &self.media) else {
+        let (Some(link), Some(_)) = (&self.link, &self.media) else {
             return;
         };
         self.call_number += 1;
+        self.files = Files::new(first);
         self.keys.order(&Order::Begin {
             first,
             secret: *link.secret.as_bytes(),
@@ -681,7 +818,7 @@ impl App {
         };
         by_id::<HtmlVideoElement>("them").set_src_object(Some(&call.theirs));
         if first {
-            match call.offer(&self.keys, media).await {
+            match call.offer(&self.keys, self.own()).await {
                 Ok(text) => self.keys.order(&Order::Details { number: 0, text }),
                 Err(error) => return self.broken(&error),
             }
@@ -705,8 +842,21 @@ impl App {
                     call.send(&message);
                 }
             }
+            Report::ToFiles(piece) => {
+                self.files.sealed(piece.len());
+                if let Some(call) = &self.call {
+                    call.send_piece(&piece);
+                }
+                self.send_files();
+            }
+            Report::Given(piece) => {
+                if let Some(note) = self.files.take(&piece) {
+                    self.say(&note.pack());
+                }
+            }
             Report::Details { number, text } => {
-                let (Some(call), Some(media)) = (&mut self.call, &self.media) else {
+                let own = own(self.media.as_ref(), self.hides);
+                let Some(call) = &mut self.call else {
                     return;
                 };
                 let done = if call.first {
@@ -716,7 +866,7 @@ impl App {
                     }
                     call.accept(RtcSdpType::Answer, &text).await
                 } else {
-                    let answer = call.answer(&text, &self.keys, media).await;
+                    let answer = call.answer(&text, &self.keys, own).await;
                     answer.map(|text| self.keys.order(&Order::Details { number, text }))
                 };
                 if let Err(error) = done {
@@ -734,8 +884,11 @@ impl App {
             Report::Reroute => self.reroute().await,
             Report::NewKey { number, code } => {
                 self.has_key = true;
+                (self.key_number, self.key_since) = (number, Some(now()));
                 set_text("code", &code);
+                set_text("compare-code", &code);
                 set_text("key-number", &number.to_string());
+                self.show_key();
                 page("key", if number % 2 == 1 { "1" } else { "0" });
                 if number == 1 {
                     set("progress", "data-step", "3");
@@ -760,6 +913,8 @@ impl App {
             News::State(RtcPeerConnectionState::Failed) => self.failed = true,
             News::Open => self.tell_senses(),
             News::Message(message) => self.keys.order(&Order::FromChannel(message)),
+            News::Piece(piece) => self.keys.order(&Order::FromFiles(piece)),
+            News::Room => self.send_files(),
             News::Closed if self.stage == Stage::Call => self.end(Reason::TheyEnded),
             News::State(_) | News::Closed => {}
         }
@@ -774,14 +929,26 @@ impl App {
         set("progress", "data-step", "4");
         self.tries = 0;
         self.go(Stage::Call);
-        let _ = by_id::<HtmlVideoElement>("them").play();
-        show("flip", is_touch());
+        play(&by_id("them"));
+        phone::in_call(true);
         self.show_quiet();
-        let splashes = self.splashes.get_or_insert_with(Splashes::new);
+        if self.speaker.is_none() {
+            self.speaker = Speaker::new().ok();
+        }
+        let splashes = self.prepare_splashes();
         splashes.prepare();
-        // Without 3D, a call is still a call.
-        for button in ["splash", "wear"] {
-            show(button, splashes.can_draw());
+        show("splash", splashes.can_draw());
+        // Without comparing the digits, nobody knows whether someone is in between. So ask once.
+        show("compare", true);
+        // Large screens have room for the chat.
+        if !is_touch()
+            && window()
+                .match_media("(min-width: 1100px) and (min-height: 561px)")
+                .ok()
+                .flatten()
+                .is_some_and(|wide| wide.matches())
+        {
+            self.open_chat(true);
         }
     }
 
@@ -817,8 +984,14 @@ impl App {
                 self.reroute().await;
             }
         }
+        self.watch_voice().await;
+        if let Some(speaker) = &self.speaker {
+            speaker.rest();
+        }
         if self.stage == Stage::Call {
             self.watch().await;
+            self.show_key();
+            self.second_of_talk();
             if is_open("safety") {
                 self.show_route().await;
             }
@@ -876,299 +1049,62 @@ impl App {
 
     /// The line at the top of the picture.
     fn note(&self) {
-        let note = match (self.lost, self.audible) {
-            (Some(_), _) => "Looking for a new way",
-            (None, false) => "They are muted",
-            (None, true) if self.faceless => "tailzap can’t see your face",
-            (None, true) => "",
+        let note = if self.lost.is_some() {
+            "Looking for a new way"
+        } else if !self.trouble.is_empty() {
+            self.trouble
+        } else if !self.audible {
+            "They are muted"
+        } else {
+            ""
         };
         set_text("call-note", note);
     }
 
-    // ---- During the call --------------------------------------------------------------------
-
-    fn say(&self, message: &[u8]) {
-        self.keys.order(&Order::Say(message.to_vec()));
-    }
-
-    /// Something from the other person.
-    fn hear(&mut self, message: &[u8]) {
-        match message.split_first() {
-            Some((&BYE, _)) => self.end(Reason::TheyEnded),
-            Some((&TEXT, text)) => {
-                if let Ok(text) = std::str::from_utf8(text) {
-                    float(text, false);
-                }
-            }
-            Some((&SENSES, &[senses])) => {
-                show("them-dark", senses & 2 == 0);
-                self.audible = senses & 1 != 0;
-                self.note();
-            }
-            Some((&SPLASH, &[number])) if now() - self.surprised > SPLASH_MS => {
-                self.surprised = now();
-                self.splash(number);
-            }
-            // From a newer version of tailzap.
-            _ => {}
-        }
-    }
-
-    fn splash(&self, number: u8) {
-        if let (Stage::Call, Some(splashes)) = (self.stage, &self.splashes) {
-            splashes.play(number, self.quiet);
-        }
-    }
-
-    fn show_quiet(&self) {
-        press(
-            "hush",
-            self.quiet,
-            "i-sound",
-            if self.quiet {
-                "Turn splash sounds on"
-            } else {
-                "Turn splash sounds off"
-            },
-        );
-    }
-
-    fn type_text(&self, text: &str) {
-        if !text.is_empty() && self.stage == Stage::Call {
-            self.say(&[&[TEXT], text.as_bytes()].concat());
-            float(text, true);
-        }
-    }
-
-    fn tell_senses(&self) {
-        let sound = self
-            .media
-            .as_ref()
-            .is_some_and(|media| media.sound.is_some())
-            && !self.muted;
-        let picture = self
-            .media
-            .as_ref()
-            .is_some_and(|media| media.picture.is_some());
-        self.say(&[SENSES, u8::from(sound) + 2 * u8::from(picture)]);
-    }
-
-    fn mute(&mut self, muted: bool) {
-        self.muted = muted;
-        if let Some(track) = self.media.as_ref().and_then(|media| media.sound.as_ref()) {
-            track.set_enabled(!muted);
-        }
-        press("mic", muted, "i-mic", if muted { "Unmute" } else { "Mute" });
-        self.tell_senses();
-    }
-
-    /// Switches the camera off for real, light included, or on again.
-    async fn darken(&mut self, dark: bool) {
-        self.dark = dark;
-        press(
-            "camera",
-            dark,
-            "i-camera",
-            if dark {
-                "Turn camera on"
-            } else {
-                "Turn camera off"
-            },
-        );
-        if !dark {
-            return self.want_picture().await;
-        }
-        if let Some(call) = &self.call {
-            call.show(None).await;
-        }
-        if let Some(media) = &mut self.media {
-            media.picture = None;
-        }
-        if let Some(closet) = &self.closet {
-            closet.stop();
-        }
-        self.see_face(true);
-        page("camera", "off");
-        self.tell_senses();
-    }
-
-    /// Phones can't use two cameras at once, so the old one goes off first.
-    async fn want_picture(&mut self) {
-        if let Some(call) = &self.call {
-            call.show(None).await;
-        }
-        if let Some(media) = &mut self.media {
-            media.picture = None;
-        }
-        let (events, front) = (self.events.clone(), self.front);
-        spawn_local(async move { events.send(Event::Picture(media::picture(front).await)) });
-    }
-
-    async fn has_picture(&mut self, answer: Result<Picture, Problem>) {
-        let (Some(media), Ok(picture)) = (&mut self.media, answer) else {
-            return;
-        };
-        if self.dark {
-            return;
-        }
-        media.picture = Some(picture);
-        self.dress();
-        self.show_picture().await;
-        self.tell_senses();
-    }
-
-    fn show_me(&self) {
-        let picture = self.media.as_ref().and_then(|media| media.picture.as_ref());
-        page("camera", if picture.is_some() { "on" } else { "off" });
-        let Some(picture) = picture else { return };
-        page("mirror", if picture.front { "yes" } else { "no" });
-        let shown = self.media.as_ref().and_then(Media::shown);
-        if let (Ok(stream), Some(track)) = (MediaStream::new(), shown) {
-            stream.add_track(track);
-            by_id::<HtmlVideoElement>("me").set_src_object(Some(&stream));
-        }
-    }
-
-    /// Gives both people the picture that they should see now.
-    async fn show_picture(&self) {
-        let shown = self.media.as_ref().and_then(Media::shown);
-        if let Some(call) = &self.call {
-            call.show(shown).await;
-        }
-        self.show_me();
-    }
-
-    // ---- Things to wear ---------------------------------------------------------------------
-
-    fn open_closet(&mut self) {
-        if !tray::toggle("closet") {
-            return;
-        }
-        if let Some(splashes) = &self.splashes {
-            splashes.prepare_items();
-        }
-        if self.closet.is_none() {
-            self.closet = Closet::open(&self.events).ok();
-            let note = if self.closet.is_some() {
-                "Loading. Only the first time takes a moment."
-            } else {
-                "This browser can’t draw these."
-            };
-            set_text("closet-note", note);
-        }
-    }
-
-    /// Puts one thing on or off, or takes everything off.
-    async fn change_clothes(&mut self, item: Option<Item>) {
-        let Some(closet) = &self.closet else { return };
-        let was_empty = closet.is_empty();
-        match item {
-            Some(item) => closet.change(item),
-            None => closet.undress(),
-        }
-        let empty = closet.is_empty();
-        self.show_clothes();
-        if empty {
-            self.undress().await;
-        } else if was_empty {
-            self.dress();
-        }
-    }
-
-    /// Marks the buttons of everything that is worn.
-    fn show_clothes(&self) {
-        let closet = self.closet.as_ref();
-        for item in Item::ALL {
-            let worn = closet.is_some_and(|closet| closet.wears(item));
-            let id = format!("wear-{}", item as u8);
-            set(&id, "aria-pressed", if worn { "true" } else { "false" });
-        }
-        show("undress", closet.is_some_and(|closet| !closet.is_empty()));
-    }
-
-    /// Sends the camera's pictures through the closet, if there is something to put on.
-    fn dress(&self) {
-        let picture = self.media.as_ref().and_then(|media| media.picture.as_ref());
-        if let (Some(closet), Some(picture)) = (&self.closet, picture)
-            && closet.is_ready()
-            && !closet.is_empty()
-        {
-            closet.start(&picture.track);
-        }
-    }
-
-    async fn undress(&mut self) {
-        if let Some(closet) = &self.closet {
-            closet.stop();
-        }
-        if let Some(media) = &mut self.media {
-            media.dressed = None;
-        }
-        self.see_face(true);
-        self.show_picture().await;
-    }
-
-    /// Browsers stop drawing in the background. So while the person looks at something else, the
-    /// camera's own picture goes out.
-    async fn show_plain(&mut self, plain: bool) {
-        let worn = self
-            .closet
-            .as_ref()
-            .filter(|closet| closet.is_ready() && !closet.is_empty());
-        let (Some(closet), Some(media)) = (worn, &mut self.media) else {
-            return;
-        };
-        media.dressed = (!plain).then(|| closet.track());
-        self.show_picture().await;
-    }
-
-    fn see_face(&mut self, seen: bool) {
-        self.faceless = !seen;
+    /// Something about the own picture or voice that the person should know. Nothing if all is well.
+    fn warn(&mut self, trouble: &'static str) {
+        self.trouble = trouble;
         self.note();
     }
 
-    async fn closet_news(&mut self, news: wear::News) {
-        use wear::News;
-        match news {
-            News::Ready => {
-                set_text("closet-note", "");
-                self.dress();
-            }
-            News::Dressed => {
-                let worn = self.closet.as_ref().filter(|closet| !closet.is_empty());
-                if let (Some(closet), Some(media)) = (worn, &mut self.media) {
-                    media.dressed = Some(closet.track());
-                    self.show_picture().await;
-                }
-            }
-            // The other camera rarely shows the person who holds the phone.
-            News::Face(seen) => self.see_face(seen || !self.front),
-            News::Broken => {
-                self.undress().await;
-                self.closet = None;
-                self.show_clothes();
-                set_text(
-                    "closet-note",
-                    "This did not load. Update your browser, or try again later.",
-                );
-            }
-        }
+    /// Which key protects the call, and how long it still does.
+    fn show_key(&self) {
+        let left = self
+            .key_since
+            .map_or(0.0, |since| 120.0 - (now() - since) / 1_000.0);
+        let (number, left) = (self.key_number, left.max(0.0));
+        let text = if left < 1.0 {
+            format!("Key {number}, changing")
+        } else {
+            format!(
+                "Key {number}, new in {:.0}:{:02.0}",
+                (left / 60.0).floor(),
+                (left % 60.0).floor()
+            )
+        };
+        set_text("lock-note", &text);
     }
 
     async fn show_route(&self) {
         let Some(call) = &self.call else { return };
         if let Some(route) = call.route().await {
-            set_text("dtls", route.dtls);
+            set_text("dtls", &route.dtls);
             let words = if route.relayed {
-                "Through a TURN server, which only sees encrypted data."
+                "Through your TURN server, which only sees encrypted data."
             } else {
-                "Direct, from browser to browser."
+                "Direct, from your device to theirs. No server in between."
             };
             set_text("route", words);
             let sent = route.sent.map(|[wide, high, speed]| {
                 format!("{wide} by {high} points, {speed:.0} times per second.")
             });
             set_text("sent", sent.as_deref().unwrap_or("None at the moment."));
+            let words = if route.steady {
+                "All packets have the same size, so nobody can guess words from their length."
+            } else {
+                "This browser doesn’t make all packets the same size. What you say is still locked."
+            };
+            set_text("steady", words);
         }
     }
 
@@ -1186,6 +1122,8 @@ impl App {
         page("stage", name);
         if stage == Stage::Call {
             stay_awake();
+        } else {
+            chat::forget_files();
         }
     }
 
@@ -1197,15 +1135,25 @@ impl App {
         self.lost = None;
         self.asked = 0.0;
         self.failed = false;
-        self.audible = true;
+        (self.audible, self.visible) = (true, true);
+        self.listening.set(false);
+        set_text("lock-word", "Locked");
+        self.key_since = None;
         self.network = None;
+        self.files = Files::default();
+        self.unread = 0;
         self.note();
         set("progress", "data-step", "0");
         show("them-dark", false);
+        show("compare", false);
         page("swap", "no");
+        page("struck", "");
         tray::close();
         page("key", "");
-        by_id::<Element>("words").set_inner_html("");
+        chat::clear();
+        zap::ready();
+        (self.zapped, self.struck) = (f64::MIN, f64::MIN);
+        phone::in_call(false);
     }
 
     /// Ends everything: the call, the server connection and the camera.
@@ -1217,46 +1165,50 @@ impl App {
         self.server_number += 1;
         self.media = None;
         // What was worn is put on again in the next call.
-        if let Some(closet) = &self.closet {
-            closet.stop();
+        if let Some(mirror) = &self.mirror {
+            mirror.stop();
         }
-        self.see_face(true);
-        self.dark = false;
+        if let Some(booth) = &self.booth {
+            booth.rest();
+        }
+        self.trouble = "";
+        self.note();
         self.front = true;
-        press("camera", false, "i-camera", "Turn camera off");
+        self.show_camera_button(false);
         by_id::<HtmlVideoElement>("me").set_src_object(None);
         by_id::<HtmlVideoElement>("them").set_src_object(None);
     }
 
     fn end(&mut self, reason: Reason) {
+        let was_call = self.stage == Stage::Call;
         self.leave();
         close_dialogs();
         self.go(Stage::Over);
         reason.show();
+        show("over-safe", was_call);
     }
 }
 
-/// A message that floats over the picture for a while.
-fn float(text: &str, mine: bool) {
-    let list: Element = by_id("words");
-    let Ok(item) = document().create_element("li") else {
-        return;
-    };
-    item.set_text_content(Some(text));
-    if mine {
-        item.set_class_name("mine");
-    }
-    let _ = list.append_child(&item);
-    while list.child_element_count() > 6 {
-        let Some(oldest) = list.first_element_child() else {
-            break;
-        };
-        oldest.remove();
-    }
-    spawn_local(async move {
-        sleep(9_000).await;
-        item.remove();
+/// The sound and the picture that the other person gets. While a background is on but not ready yet,
+/// there is no picture: the real room must not be seen, not even for a moment.
+fn own(media: Option<&Media>, hides: bool) -> Own<'_> {
+    let picture = media.and_then(|media| {
+        let picture = media.picture.as_ref()?;
+        media
+            .dressed
+            .as_ref()
+            .or((!hides).then_some(&picture.track))
     });
+    Own {
+        sound: media.and_then(Media::heard),
+        picture,
+    }
+}
+
+/// Puts text into the clipboard. Returns whether that worked.
+async fn copy(text: &str) -> bool {
+    let copied = window().navigator().clipboard().write_text(text);
+    wait(copied).await.is_ok() || phone::copy(text)
 }
 
 /// Shows a button as pressed or not.
@@ -1280,11 +1232,6 @@ fn network() -> Option<String> {
     js_sys::Reflect::get(&network, &"type".into())
         .ok()?
         .as_string()
-}
-
-fn is_touch() -> bool {
-    let query = window().match_media("(pointer: coarse)").ok().flatten();
-    query.is_some_and(|query| query.matches())
 }
 
 /// Keeps the screen of a phone on during the call. It ends by itself when the page is hidden.

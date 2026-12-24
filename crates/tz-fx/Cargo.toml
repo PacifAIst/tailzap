@@ -1,6 +1,6 @@
 [package]
 name = "tz-fx"
-description = "The 3D splashes of tailzap, and the things to wear"
+description = "The splashes of tailzap, the things to wear, and the backdrops"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -12,8 +12,8 @@ js-sys = "0.3"
 tz-wire.workspace = true
 wasm-bindgen = "0.2"
 web-sys = { version = "0.3", features = [
-    "HtmlCanvasElement", "HtmlVideoElement", "WebGl2RenderingContext", "Window", "WebGlBuffer", "WebGlContextAttributes", "WebGlProgram",
-    "WebGlShader", "WebGlTexture", "WebGlUniformLocation", "WebGlVertexArrayObject",
+    "CanvasRenderingContext2d", "Document", "HtmlCanvasElement", "HtmlImageElement", "HtmlVideoElement", "WebGl2RenderingContext",
+    "Window", "WebGlBuffer", "WebGlContextAttributes", "WebGlFramebuffer", "WebGlProgram", "WebGlShader", "WebGlTexture", "WebGlUniformLocation", "WebGlVertexArrayObject",
 ] }
 
 [lints]

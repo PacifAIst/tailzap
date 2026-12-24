@@ -116,16 +116,8 @@ impl Stage {
         let far = tall * 3.0;
         let view = Pose::camera(tall, far, 1.0);
         let mut actors = dress(&[item], &head, 0.0);
-        // Nobody is wearing it, but some things say little without a face.
+        // Nobody is wearing it.
         actors.retain(|actor| !matches!(actor.figure, Figure::Skull | Figure::Throat));
-        if matches!(item, Item::Whiskers | Item::Blush) {
-            let pose = Pose::at(0., 0., 0.).turned(head.turn);
-            actors.push(Actor {
-                figure: Figure::Dummy,
-                pose,
-                glow: 0.0,
-            });
-        }
         let turned = Pose::at(0., 0., 0.).turned(head.turn).apply(middle);
         for Actor { pose, .. } in &mut actors {
             *pose = Pose::at(-turned.x, -turned.y, -turned.z).then(*pose);

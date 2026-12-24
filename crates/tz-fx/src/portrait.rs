@@ -1,17 +1,19 @@
-//! The camera picture with things to wear on it.
+//! The camera picture with things to wear on it, and with something else behind the person.
 
 use tz_wire::face::{Head, ZOOM};
 use wasm_bindgen::JsValue;
 use web_sys::{
-    HtmlCanvasElement, HtmlVideoElement, WebGl2RenderingContext as Gl, WebGlProgram, WebGlTexture,
+    HtmlCanvasElement, HtmlImageElement, HtmlVideoElement, WebGl2RenderingContext as Gl,
+    WebGlProgram, WebGlTexture,
 };
 
+use crate::backdrop::{Backdrop, Scenery, texture};
 use crate::math::Pose;
 use crate::painter::{Painter, link};
 use crate::wear::{Item, dress};
 
 /// One triangle that is larger than the canvas.
-const WHOLE: &str = r"#version 300 es
+pub(crate) const WHOLE: &str = r"#version 300 es
 out vec2 at;
 void main() {
     vec2 corner = vec2(gl_VertexID == 1 ? 3.0 : -1.0, gl_VertexID == 2 ? 3.0 : -1.0);
@@ -35,12 +37,26 @@ struct Kept {
     high: u32,
 }
 
+/// What to change in a picture.
+#[derive(Clone, Copy, Default)]
+pub struct Change<'a> {
+    /// Where the head is.
+    pub head: Option<&'a Head>,
+    /// What the person wears.
+    pub items: &'a [Item],
+    /// Which points belong to a person: 255 for sure, 0 for the background. 256 by 256 of them.
+    pub mask: Option<&'a [u8]>,
+    /// The time in seconds.
+    pub t: f32,
+}
+
 /// Draws the camera picture together with what the person wears.
 pub struct Portrait {
     canvas: HtmlCanvasElement,
     painter: Painter,
     copy: WebGlProgram,
     kept: Vec<Kept>,
+    scenery: Option<Scenery>,
 }
 
 impl Portrait {
@@ -58,18 +74,8 @@ impl Portrait {
         let copy = link(gl, WHOLE, COPY)?;
         let mut kept = Vec::new();
         for _ in 0..Self::WAITING {
-            let picture = gl.create_texture().ok_or("no memory")?;
-            gl.bind_texture(Gl::TEXTURE_2D, Some(&picture));
-            for (name, value) in [
-                (Gl::TEXTURE_MIN_FILTER, Gl::LINEAR),
-                (Gl::TEXTURE_MAG_FILTER, Gl::LINEAR),
-                (Gl::TEXTURE_WRAP_S, Gl::CLAMP_TO_EDGE),
-                (Gl::TEXTURE_WRAP_T, Gl::CLAMP_TO_EDGE),
-            ] {
-                gl.tex_parameteri(Gl::TEXTURE_2D, name, value.cast_signed());
-            }
             kept.push(Kept {
-                picture,
+                picture: texture(gl)?,
                 wide: 0,
                 high: 0,
             });
@@ -79,7 +85,34 @@ impl Portrait {
             painter,
             copy,
             kept,
+            scenery: None,
         })
+    }
+
+    /// Chooses what is behind the person, together with the image of its
+    /// [`drawing`](Backdrop::drawing), or nothing.
+    ///
+    /// # Errors
+    ///
+    /// Fails if the graphics card has no memory left.
+    pub fn stand_before(
+        &mut self,
+        backdrop: Option<(Backdrop, Option<HtmlImageElement>)>,
+    ) -> Result<(), JsValue> {
+        let gl = &self.painter.gl;
+        if let Some(old) = self.scenery.take() {
+            old.forget(gl);
+        }
+        if let Some((backdrop, drawing)) = backdrop {
+            self.scenery = Some(Scenery::new(gl, backdrop, drawing)?);
+        }
+        Ok(())
+    }
+
+    /// What is behind the person now.
+    #[must_use]
+    pub fn backdrop(&self) -> Option<Backdrop> {
+        self.scenery.as_ref().map(|scenery| scenery.backdrop)
     }
 
     /// Keeps what the camera shows now, in place of an older picture.
@@ -103,18 +136,12 @@ impl Portrait {
         Ok(())
     }
 
-    /// Draws a kept picture. `t` is the time in seconds.
+    /// Draws a kept picture.
     ///
     /// # Errors
     ///
     /// Fails if the graphics card has no memory left.
-    pub fn draw(
-        &mut self,
-        number: usize,
-        head: Option<&Head>,
-        items: &[Item],
-        t: f32,
-    ) -> Result<(), JsValue> {
+    pub fn draw(&mut self, number: usize, change: &Change) -> Result<(), JsValue> {
         let kept = &self.kept[number % Self::WAITING];
         let (wide, high) = (kept.wide, kept.high);
         if (self.canvas.width(), self.canvas.height()) != (wide, high) {
@@ -123,12 +150,16 @@ impl Portrait {
         }
         self.painter.clear();
         let gl = &self.painter.gl;
-        gl.use_program(Some(&self.copy));
-        gl.bind_texture(Gl::TEXTURE_2D, Some(&kept.picture));
-        gl.disable(Gl::DEPTH_TEST);
-        gl.draw_arrays(Gl::TRIANGLES, 0, 3);
-        gl.enable(Gl::DEPTH_TEST);
-        if let Some(head) = head {
+        if let (Some(scenery), Some(mask)) = (&mut self.scenery, change.mask) {
+            scenery.draw(gl, &kept.picture, (wide, high), mask, change.t)?;
+        } else {
+            gl.use_program(Some(&self.copy));
+            gl.bind_texture(Gl::TEXTURE_2D, Some(&kept.picture));
+            gl.disable(Gl::DEPTH_TEST);
+            gl.draw_arrays(Gl::TRIANGLES, 0, 3);
+            gl.enable(Gl::DEPTH_TEST);
+        }
+        if let (Some(head), false) = (change.head, change.items.is_empty()) {
             let aspect = self.painter.aspect();
             // Half of the picture, at a distance of 1.
             let half = 0.5 / ZOOM;
@@ -138,7 +169,7 @@ impl Portrait {
                 [half * aspect, half]
             };
             self.painter
-                .paint(&Pose::lens(half), 0.0, &dress(items, head, t))?;
+                .paint(&Pose::lens(half), 0.0, &dress(change.items, head, change.t))?;
         }
         Ok(())
     }

@@ -1,0 +1,121 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1900" height="1778" viewBox="0 0 1900 1778">
+  <!-- The cathedral of Jaén, seen from the Plaza de Santa María. Drawn for tailzap. -->
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#2f86e6"/><stop offset=".45" stop-color="#6fb9f5"/><stop offset=".78" stop-color="#d3edfb"/></linearGradient>
+    <linearGradient id="wall"><stop stop-color="#fbe3b4"/><stop offset=".55" stop-color="#efca8c"/><stop offset="1" stop-color="#d9a662"/></linearGradient>
+    <linearGradient id="tall"><stop stop-color="#fce7bb"/><stop offset=".75" stop-color="#f3d298"/><stop offset="1" stop-color="#e2b676"/></linearGradient>
+    <linearGradient id="round"><stop stop-color="#e9c07f"/><stop offset=".28" stop-color="#fff2d2"/><stop offset=".62" stop-color="#eec487"/><stop offset="1" stop-color="#b57a3d"/></linearGradient>
+    <linearGradient id="edge" x2="0" y2="1"><stop stop-color="#fff0cb"/><stop offset=".6" stop-color="#eec88a"/><stop offset="1" stop-color="#bd8547"/></linearGradient>
+    <linearGradient id="under" x2="0" y2="1"><stop stop-color="#7a4b20" stop-opacity=".55"/><stop offset="1" stop-color="#7a4b20" stop-opacity="0"/></linearGradient>
+    <linearGradient id="glass" x2="1" y2="1"><stop stop-color="#5d6f8e"/><stop offset="1" stop-color="#27304a"/></linearGradient>
+    <linearGradient id="door" x2="0" y2="1"><stop stop-color="#7a5230"/><stop offset="1" stop-color="#4c2f1b"/></linearGradient>
+    <linearGradient id="floor" x2="0" y2="1"><stop stop-color="#e8d3ae"/><stop offset="1" stop-color="#c9a878"/></linearGradient>
+    <pattern id="bars" width="7" height="30" patternUnits="userSpaceOnUse"><path d="M2 0v30" stroke="#3a3140" stroke-width="1.7"/></pattern>
+    <pattern id="posts" width="11" height="30" patternUnits="userSpaceOnUse"><path d="M3.5 0q5 7 0 11t0 19" stroke="#e8c285" stroke-width="4.5" fill="none"/></pattern>
+
+    <!-- One of the eight giant columns, with its capital at 0 -->
+    <g id="column">
+      <path d="M-13 0h26l-4 11q3 8-2 17h-14q-5-9-2-17z" fill="url(#round)"/>
+      <path d="M-10 13q5 5 10 0 5 5 10 0M-9 21q4 4 9 0 5 4 9 0" fill="none" stroke="#a8713a" stroke-width="1.8"/>
+      <path d="M-7.5 28h15l1.5 170h-18z" fill="url(#round)"/>
+      <path d="M-12 198h24v7h-24z" fill="url(#round)"/>
+      <path d="M-15 205h30v50h-30z" fill="url(#round)"/>
+      <path d="M-17 203h34v5h-34zM-17 252h34v7h-34z" fill="#f7dda8"/>
+    </g>
+    <!-- A balcony window: 0 is the middle of its sill -->
+    <g id="window">
+      <path d="M-17-62h34v62h-34z" fill="#f8deaa"/><path d="M-12 0v-40a12 14 0 0 1 24 0V0z" fill="url(#glass)"/>
+      <path d="M0-54V0M-12-22h24" stroke="#f3d9a6" stroke-width="1.6"/>
+      <path d="M-21-66h42l-4 6h-34z" fill="url(#edge)"/>
+      <path d="M-24 0h48v5h-48z" fill="url(#edge)"/><path d="M-17 5h34l-6 9h-22z" fill="#b98247"/><path d="M-22-17h44V0h-44z" fill="url(#bars)"/><path d="M-23-18h46" stroke="#3a3140" stroke-width="2.2"/>
+    </g>
+    <!-- A figure of stone: 0 is where it stands -->
+    <g id="figure">
+      <path d="M-6 0h12v-7h-12z" fill="#e8c285"/>
+      <path d="M-6-7q-2-13 1-21 1-5 5-5t5 5q3 8 1 21z" fill="url(#round)"/><circle cy="-36" r="4" fill="#f9e2b4"/><path d="M4-28l5-5" stroke="#f0cf97" stroke-width="2.6"/>
+    </g>
+    <g id="needle"><path d="M-6 0h12v-9h-12z" fill="#e8c285"/><path d="M-5-9h10L2-34h-4z" fill="url(#round)"/><circle cy="-37" r="3.8" fill="#f9e2b4"/></g>
+    <g id="niche"><path d="M-14 0v-40a14 14 0 0 1 28 0V0z" fill="#c1884a"/><path d="M-14 0v-40a14 14 0 0 1 28 0V0" fill="none" stroke="#fae3b3" stroke-width="4"/><use xlink:href="#figure" y="-2"/></g>
+
+    <!-- A tower, with its middle at 0 -->
+    <g id="tower">
+      <path d="M-92 890h184v440h-184z" fill="url(#tall)"/>
+      <path d="M-92 890h15v440h-15zM77 890h15v440h-15z" fill="#fff" opacity=".12"/><path d="M77 890h15v440h-15z" fill="#7a4b20" opacity=".16"/>
+      <g stroke="#a8713a" stroke-width="1.4" opacity=".28"><path d="M-92 1100h184M-92 1130h184M-92 1160h184M-92 1190h184M-92 1220h184M-92 1250h184M-60 1100v30M-10 1130v30M40 1100v30M-36 1160v30M30 1190v30M-70 1190v30M-20 1220v30M60 1160v30M10 1250v30M-50 1250v30"/></g>
+      <use xlink:href="#window" y="1000"/><use xlink:href="#window" y="1130"/>
+      <path d="M-13 1250v-26a13 13 0 0 1 26 0v26z" fill="url(#glass)" stroke="#f8deaa" stroke-width="6"/>
+      <!-- Belfry -->
+      <path d="M-78 728h156v164h-156z" fill="url(#tall)"/>
+      <path d="M-78 728h156v14h-156z" fill="url(#under)"/>
+      <g fill="#39405c"><path d="M-14 868v-86a14 15 0 0 1 28 0v86z"/><path d="M-51 868v-62a9 10 0 0 1 18 0v62zM33 868v-62a9 10 0 0 1 18 0v62z"/></g>
+      <g fill="#cf9a3c"><path d="M-9 838q1-24 9-26 8 2 9 26z"/></g>
+      <g fill="url(#round)"><path d="M-76 742h13v138h-13zM-29 742h10v138h-10zM19 742h10v138h-10zM63 742h13v138h-13z"/></g>
+      <path d="M-51 868h18v5h-18zM-16 868h32v5h-32zM33 868h18v5h-18z" fill="#fae3b3"/>
+      <path d="M-98 712h196l-12 18h-172z" fill="url(#edge)"/>
+      <path d="M-88 694h176v18h-176z" fill="url(#posts)"/><path d="M-90 691h180v5h-180z" fill="#fff0cb"/>
+      <g><use xlink:href="#needle" x="-82" y="692"/><use xlink:href="#needle" x="82" y="692"/><use xlink:href="#needle" x="-58" y="694"/><use xlink:href="#needle" x="58" y="694"/></g>
+      <!-- Octagon -->
+      <path d="M-49 694v-104h98v104z" fill="url(#tall)"/>
+      <path d="M-49 590h98v12h-98z" fill="url(#under)"/>
+      <g fill="#39405c"><path d="M-11 682v-56a11 12 0 0 1 22 0v56z"/><path d="M-40 682v-52a6 8 0 0 1 12 0v52zM28 682v-52a6 8 0 0 1 12 0v52z"/></g>
+      <g fill="url(#round)"><path d="M-49 600h7v90h-7zM-25 600h9v90h-9zM16 600h9v90h-9zM42 600h7v90h-7z"/></g>
+      <path d="M-62 576h124l-9 16h-106z" fill="url(#edge)"/>
+      <!-- Dome, lantern and cross -->
+      <path d="M-48 576q2-38 34-46h28q32 8 34 46z" fill="url(#round)"/>
+      <path d="M-20 576q1-30 10-46M20 576q-1-30-10-46" fill="none" stroke="#b57a3d" stroke-width="2.2" opacity=".7"/>
+      <path d="M-13 530v-20h26v20z" fill="url(#round)"/><path d="M-5 530v-13a5 5 0 0 1 10 0v13z" fill="#39405c"/><path d="M-17 511h34l-17-21z" fill="url(#round)"/>
+      <circle cy="485" r="6" fill="#4b4456"/><path d="M0 482v-40M-11 456h22M-7 470q7-6 14 0" stroke="#4b4456" stroke-width="3" fill="none"/>
+    </g>
+  </defs>
+
+  <path d="M0 0h1900v1400H0z" fill="url(#sky)"/>
+  <g fill="#fff">
+    <path d="M60 640q-6-52 52-58 22-60 92-42 34-52 96-22 64-10 70 46 58 4 50 52-6 34-60 32H112q-48 0-52-8z" opacity=".88"/>
+    <path d="M1420 470q0-42 48-44 18-50 78-34 34-40 84-10 62-4 62 44 48 6 40 44-6 26-48 24h-216q-44 0-48-24z" opacity=".82"/>
+    <path d="M700 250q4-34 42-32 20-38 66-20 46-18 62 18 42 2 40 32-4 24-42 22H742q-40 0-42-20z" opacity=".7"/>
+    <path d="M1010 640q0-24 28-26 12-26 44-16 26-16 42 8 30 0 28 24-2 16-28 16h-88q-26 0-26-6z" opacity=".5"/>
+  </g>
+
+  <!-- The houses of the square -->
+  <path d="M0 1000l150-34v-40l170 30v74l150 20v300H0z" fill="#eadfca"/><path d="M0 1000l150-34v-40l170 30v74l150 20v16l-150-20v-72l-170-28v40L0 1020z" fill="#b5613c"/>
+  <path d="M1900 980l-130-30-150 36v44l-190 28v290h470z" fill="#f0e4cf"/><path d="M1900 980l-130-30-150 36v44l-190 28v16l190-26v-46l150-34 130 28z" fill="#b5613c"/>
+  <g fill="#6d7890"><path d="M50 1080h36v58H50zM140 1080h36v58h-36zM230 1080h36v58h-36zM360 1100h32v54h-32zM50 1190h36v60H50zM140 1190h36v60h-36zM230 1190h36v60h-36zM360 1200h32v54h-32zM1500 1100h32v54h-32zM1590 1090h34v56h-34zM1690 1070h36v58h-36zM1800 1070h36v58h-36zM1500 1200h32v54h-32zM1590 1190h34v60h-34zM1690 1190h36v60h-36zM1800 1190h36v60h-36z"/></g>
+
+  <!-- The front between the towers -->
+  <path d="M700 895h500v435H700z" fill="url(#wall)"/>
+  <path d="M700 908h500v13H700zM700 1062h500v16H700z" fill="url(#under)"/>
+  <g id="half">
+    <use xlink:href="#window" x="764" y="1130"/><use xlink:href="#window" x="840" y="1130"/>
+    <path d="M750 1016v-58h28v58zM826 1016v-58h28v58z" fill="url(#glass)" stroke="#f8deaa" stroke-width="5"/>
+    <use xlink:href="#niche" x="840" y="1226"/>
+    <path d="M744 1322v-66a20 20 0 0 1 40 0v66z" fill="url(#door)" stroke="#fae3b3" stroke-width="7"/><path d="M738 1222h52l-26-16z" fill="url(#edge)"/>
+    <g fill="url(#round)"><path d="M714 922h14v98h-14zM796 922h14v98h-14zM872 922h12v98h-12zM896 922h12v98h-12z"/></g>
+  </g>
+  <use xlink:href="#half" transform="matrix(-1 0 0 1 1900 0)"/>
+  <!-- The middle -->
+  <path d="M926 1016v-70a24 24 0 0 1 48 0v70z" fill="url(#glass)" stroke="#fdeac2" stroke-width="7"/><path d="M950 922v94M927 968h46" stroke="#f3d9a6" stroke-width="2"/>
+  <use xlink:href="#window" x="950" y="1130" transform="translate(-190 -226) scale(1.2)"/>
+  <use xlink:href="#niche" x="950" y="1210"/>
+  <path d="M916 1322v-74a34 34 0 0 1 68 0v74z" fill="url(#door)" stroke="#fdeac2" stroke-width="9"/><path d="M950 1216v106M922 1250h56M922 1280h56" stroke="#2f1c10" stroke-width="2.4"/>
+
+  <g><use xlink:href="#column" x="721" y="1064"/><use xlink:href="#column" x="803" y="1064"/><use xlink:href="#column" x="878" y="1064"/><use xlink:href="#column" x="903" y="1064"/><use xlink:href="#column" x="997" y="1064"/><use xlink:href="#column" x="1022" y="1064"/><use xlink:href="#column" x="1097" y="1064"/><use xlink:href="#column" x="1179" y="1064"/></g>
+
+  <use xlink:href="#tower" x="614"/><use xlink:href="#tower" x="1286"/>
+  <g><circle cx="614" cy="882" r="17" fill="#fffaf0" stroke="#6b5136" stroke-width="3.5"/><path d="M614 872v10l8 5" stroke="#3a3140" stroke-width="2.6" fill="none"/></g>
+
+  <!-- The long balcony, the cornice, the pediment and the saints -->
+  <path d="M500 1036h900l-14 28H514z" fill="url(#edge)"/><path d="M514 1064h872v12H514z" fill="url(#under)"/>
+  <path d="M506 1016h888v20H506z" fill="url(#bars)"/><path d="M504 1015h892" stroke="#3a3140" stroke-width="3"/>
+  <path d="M512 892h876l-12 20H524z" fill="url(#edge)"/><path d="M524 912h852v10H524z" fill="url(#under)"/>
+  <path d="M706 874h488v18H706z" fill="url(#posts)"/><path d="M704 870h492v5H704z" fill="#fff0cb"/>
+  <path d="M872 892q34-2 50-26 28-14 56 0 16 24 50 26z" fill="url(#edge)"/><path d="M928 890a22 19 0 0 1 44 0z" fill="#c1884a"/>
+  <g><use xlink:href="#figure" x="716" y="872"/><use xlink:href="#figure" x="764" y="872"/><use xlink:href="#figure" x="812" y="872"/><use xlink:href="#figure" x="868" y="872"/><use xlink:href="#figure" x="950" y="860" transform="translate(-237.5 -215) scale(1.25)"/><use xlink:href="#figure" x="1032" y="872"/><use xlink:href="#figure" x="1088" y="872"/><use xlink:href="#figure" x="1136" y="872"/><use xlink:href="#figure" x="1184" y="872"/></g>
+
+  <!-- The square -->
+  <path d="M0 1322h1900v456H0z" fill="url(#floor)"/>
+  <path d="M470 1322h960l22 12H448zM440 1334h1020l26 14H414z" fill="#f5e3c0"/><path d="M448 1332h1004l8 4H440zM414 1346h1072l10 5H404z" fill="#a98557"/>
+  <g stroke="#b08d5e" stroke-width="3" opacity=".55" fill="none"><path d="M950 1352v426M800 1352L560 1778M650 1352L160 1778M500 1352L0 1660M1100 1352l240 426M1250 1352l490 426M1400 1352l500 308M0 1400h1900M0 1466h1900M0 1556h1900M0 1680h1900"/></g>
+  <!-- The fence in front of the doors -->
+  <g><path d="M530 1270h370v50H530zM1000 1270h370v50h-370z" fill="url(#bars)"/><path d="M530 1271h370M530 1312h370M1000 1271h370M1000 1312h370" stroke="#3a3140" stroke-width="3"/>
+  <g fill="url(#round)"><path d="M522 1258h16v66h-16zM612 1258h16v66h-16zM702 1258h16v66h-16zM792 1258h16v66h-16zM886 1252h20v72h-20zM994 1252h20v72h-20zM1092 1258h16v66h-16zM1182 1258h16v66h-16zM1272 1258h16v66h-16zM1362 1258h16v66h-16z"/></g></g>
+</svg>

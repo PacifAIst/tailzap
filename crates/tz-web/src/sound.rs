@@ -1,5 +1,7 @@
-//! The sounds of the splashes. The browser's own synthesizer plays them, so there is nothing to
-//! load.
+//! The sounds of the splashes and of the zap. The browser's own synthesizer plays them, so there is
+//! nothing to load.
+
+use std::cell::Cell;
 
 use tz_fx::Splash;
 use web_sys::{
@@ -16,7 +18,7 @@ const NOISE: u32 = 48_000;
 const SILENT: f32 = 0.0001;
 
 #[derive(Clone, Copy)]
-enum Voice {
+pub enum Voice {
     /// A plain, soft tone.
     Soft,
     /// A little brighter, like a small bell.
@@ -31,10 +33,20 @@ use Voice::{Air, Rough, Round, Soft};
 
 /// When a note starts, how long it takes to fade out (both in seconds), its voice, from which pitch
 /// to which it glides (in hertz), and how loud it starts.
-type Note = (f64, f64, Voice, f32, f32, f32);
+pub type Note = (f64, f64, Voice, f32, f32, f32);
+
+/// The bolt strikes twice and buzzes. Hard to miss, but nothing to be afraid of.
+pub const ZAP: &[Note] = &[
+    (0.00, 0.20, Rough, 2_400.0, 160.0, 0.9),
+    (0.00, 0.22, Air, 5_200.0, 900.0, 1.8),
+    (0.17, 0.24, Rough, 2_900.0, 120.0, 1.0),
+    (0.17, 0.30, Air, 4_600.0, 700.0, 1.8),
+    (0.40, 0.42, Rough, 120.0, 92.0, 0.9),
+    (0.42, 0.40, Round, 240.0, 184.0, 0.6),
+];
 
 /// The notes follow the movements in `tz-fx/src/scene.rs`.
-fn score(splash: Splash) -> &'static [Note] {
+pub fn score(splash: Splash) -> &'static [Note] {
     match splash {
         // Two heartbeats, and the small hearts rise.
         Splash::Hearts => &[
@@ -107,6 +119,8 @@ pub struct Speaker {
     context: AudioContext,
     out: GainNode,
     noise: AudioBuffer,
+    /// When the last note ends.
+    until: Cell<f64>,
 }
 
 impl Speaker {
@@ -135,21 +149,25 @@ impl Speaker {
             context,
             out,
             noise,
+            until: Cell::new(0.0),
         })
     }
 
-    pub fn play(&self, splash: Splash) -> Result {
-        // It sleeps between two splashes.
+    /// Plays some notes.
+    pub fn play(&self, notes: &[Note]) -> Result {
+        // It sleeps between two sounds.
         let _ = self.context.resume()?;
         let start = self.context.current_time();
-        score(splash)
-            .iter()
-            .try_for_each(|note| self.note(note, start))
+        let end = notes.iter().map(|note| note.0 + note.1).fold(0.0, f64::max);
+        self.until.set(self.until.get().max(start + end));
+        notes.iter().try_for_each(|note| self.note(note, start))
     }
 
-    /// Saves power until the next splash.
+    /// Saves power until the next sound. Call this every second or so.
     pub fn rest(&self) {
-        let _ = self.context.suspend();
+        if self.context.current_time() > self.until.get() + 0.2 {
+            let _ = self.context.suspend();
+        }
     }
 
     fn note(&self, &(at, long, voice, from, to, loud): &Note, start: f64) -> Result {

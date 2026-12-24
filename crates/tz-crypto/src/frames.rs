@@ -1,4 +1,4 @@
-//! Encrypts audio frames, video frames and data messages with the keys of one epoch.
+//! Encrypts audio frames, video frames, messages and files with the keys of one epoch.
 //!
 //! ```text
 //! [clear bytes][ciphertext][tag 16][number of clear bytes 1][epoch 1][counter 4]
@@ -23,22 +23,24 @@ pub enum Stream {
     Audio,
     /// Picture.
     Video,
-    /// Splashes, text and anything else the page sends.
+    /// Splashes, text and other short messages.
     Data,
+    /// The content of files.
+    File,
 }
 
-/// The three streams of the page, plus one for the key rounds themselves.
-pub(crate) const STREAMS: [&str; 4] = ["audio", "video", "data", "round"];
+/// The four streams of the page, plus one for the key rounds themselves.
+const STREAMS: [&str; 5] = ["audio", "video", "data", "file", "round"];
 /// The stream that the key rounds use.
-pub(crate) const ROUND: usize = 3;
+pub(crate) const ROUND: usize = 4;
 
 /// The keys and counters of one epoch.
 pub(crate) struct Epoch {
     pub(crate) number: u32,
     /// When this side switched to it.
     pub(crate) since: u64,
-    tx: [(ChaCha20Poly1305, u32); 4],
-    rx: [(ChaCha20Poly1305, Window); 4],
+    tx: [(ChaCha20Poly1305, u32); STREAMS.len()],
+    rx: [(ChaCha20Poly1305, Window); STREAMS.len()],
 }
 
 impl Epoch {

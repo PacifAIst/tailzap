@@ -65,6 +65,7 @@ fn the_protocol_has_not_changed() {
             ("audio", Stream::Audio),
             ("video", Stream::Video),
             ("data", Stream::Data),
+            ("file", Stream::File),
         ] {
             let plain = format!("{kind} of a with key {number}").into_bytes();
             let mut sealed = plain.clone();

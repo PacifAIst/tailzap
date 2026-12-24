@@ -5,9 +5,11 @@
 
 use futures_channel::mpsc::{UnboundedReceiver, UnboundedSender, unbounded};
 use tz_wire::keys::Report;
+use web_sys::File;
 
+use crate::booth::Booth;
 use crate::media::{Media, Picture, Problem};
-use crate::{call, server, wear};
+use crate::{call, mirror, server};
 
 pub enum Event {
     /// A button, by its `data-do` name.
@@ -33,8 +35,16 @@ pub enum Event {
     Server(u32, server::News),
     /// From the call with this number.
     Call(u32, call::News),
-    /// From the things to wear.
-    Closet(wear::News),
+    /// From the changed own picture.
+    Mirror(mirror::News),
+    /// The sound booth is ready, or it can't be used here.
+    Booth(Option<Booth>),
+    /// The person wants to send these files.
+    Files(Vec<File>),
+    /// A part of a file was read from the disk: the number of the file, the place, and the bytes.
+    Read(u32, u64, Option<Vec<u8>>),
+    /// How loud the other person is, from 0 to 1.
+    Loud(f64),
     /// Whether the TURN server in the settings works.
     TurnTested(&'static str),
 }

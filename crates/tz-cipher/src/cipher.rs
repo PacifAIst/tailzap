@@ -66,7 +66,7 @@ impl Cipher {
             let clear = match stream {
                 Stream::Video if key_frame => call.clear.0,
                 Stream::Video => call.clear.1,
-                Stream::Audio | Stream::Data => 0,
+                Stream::Audio | Stream::Data | Stream::File => 0,
             };
             call.session.seal(now, stream, clear, frame).is_ok()
         })
@@ -157,6 +157,14 @@ impl Call {
             Order::Say(mut said) => {
                 self.session.seal(now, Stream::Data, 0, &mut said)?;
                 Ok(vec![to_channel(SAID, said)])
+            }
+            Order::Give(mut piece) => {
+                self.session.seal(now, Stream::File, 0, &mut piece)?;
+                Ok(vec![Report::ToFiles(piece)])
+            }
+            Order::FromFiles(mut piece) => {
+                self.session.open(now, Stream::File, &mut piece)?;
+                Ok(vec![Report::Given(piece)])
             }
             Order::Begin { .. } | Order::End => Ok(Vec::new()),
         }

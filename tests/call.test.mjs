@@ -40,16 +40,168 @@ test("two people see and hear each other, and can check that nobody is in betwee
   await close(a, b);
 });
 
+test("someone compares the digits, and nobody has to do it twice", async () => {
+  const a = await open();
+  const { b } = await meet(a, open);
+  assert.equal(await a.textContent("#compare-code"), await b.textContent("#compare-code"));
+  assert.equal(await a.textContent("#compare-code"), await a.textContent("#code"));
+  await a.click("[data-do=same]");
+  assert.equal(await a.isVisible("#compare"), false);
+  assert.equal(await a.textContent("#lock-word"), "Locked and checked");
+  assert.equal(await b.textContent("#lock-word"), "Locked");
+  // The other one sees other digits.
+  await b.click("[data-do=different]");
+  await Promise.all([until(a, "over"), until(b, "over")]);
+  assert.equal(await b.textContent("#over-title"), "Good that you checked.");
+  assert.equal(await a.textContent("#over-title"), "They hung up.");
+  await close(a, b);
+});
+
 test("messages arrive, and leave the browser sealed", async () => {
   const a = await open();
   const { b } = await meet(a, open);
-  await a.fill("#say-text", "  meow <b>meow</b> 猫 ");
+  await a.click("#chat-open");
+  await a.fill("#say-text", "  meow <b>meow</b> 猫 https://example.org/a?b=1 ");
   await a.press("#say-text", "Enter");
   await b.waitForSelector("#words li");
-  assert.equal(await b.textContent("#words li"), "meow <b>meow</b> 猫");
-  assert.equal(await a.textContent("#words li.mine"), "meow <b>meow</b> 猫");
+  const text = "meow <b>meow</b> 猫 https://example.org/a?b=1";
+  assert.equal(await b.textContent("#words li"), text);
+  assert.equal(await a.textContent("#talk li.mine"), text);
+  assert.equal(await b.textContent("#unread"), "1");
+  await b.click("#chat-open");
+  assert.equal(await b.isVisible("#unread"), false);
+  assert.equal(await b.textContent("#talk li:last-child"), text);
+  const link = b.locator("#talk li:last-child a");
+  assert.equal(await link.getAttribute("href"), "https://example.org/a?b=1");
+  assert.equal(await link.getAttribute("rel"), "noopener noreferrer");
   const sent = await a.evaluate(() => window.seen.sent.join("\n"));
   assert.ok(!sent.includes("meow"), "the message was sent in the clear");
+  await close(a, b);
+});
+
+test("emoji go where the cursor is", async () => {
+  const a = await open();
+  const { b } = await meet(a, open);
+  await a.click("#chat-open");
+  await a.click("#emoji-open");
+  assert.ok((await a.locator("#emoji button").count()) > 140);
+  await a.fill("#say-text", "ab");
+  await a.evaluate(() => document.querySelector("#say-text").setSelectionRange(1, 1));
+  await a.click("[data-do='put-😂']");
+  await a.click("[data-do='put-🫒']");
+  assert.equal(await a.inputValue("#say-text"), "a😂🫒b");
+  await a.click("#say [type=submit]");
+  await b.waitForSelector("#words li");
+  assert.equal(await b.textContent("#words li"), "a😂🫒b");
+  // A few emoji alone are shown large.
+  await a.fill("#say-text", "❤️🔥");
+  await a.press("#say-text", "Enter");
+  await b.waitForSelector("#words li.large");
+  await close(a, b);
+});
+
+test("a zap shakes the other screen, once every 8 seconds", async () => {
+  const quick = `window.skip = 0; const clock = performance.now.bind(performance); performance.now = () => clock() + window.skip;`;
+  const buzz = `window.buzzes = 0; Navigator.prototype.vibrate = () => (window.buzzes += 1, true);`;
+  const a = await open(undefined, `(${spy})(); ${quick}`);
+  const { b } = await meet(a, (link) => open(link, `(${spy})(); ${buzz}`));
+  const struck = () => b.evaluate(() => [document.body.dataset.struck ?? "", window.buzzes, window.seen.notes]);
+  assert.deepEqual(await struck(), ["", 0, 0]);
+  await a.click("#zap");
+  await b.waitForFunction(() => window.buzzes === 1);
+  const [turn, , notes] = await struck();
+  assert.equal(turn, "1");
+  assert.ok(notes > 0, "it can be heard");
+  assert.equal(await b.evaluate(() => getComputedStyle(document.querySelector(".frame")).animationName), "shake-a");
+  assert.match(await b.textContent("#talk"), /They zapped you/);
+  // Not again before it is charged.
+  assert.equal(await a.getAttribute("#zap", "aria-disabled"), "true");
+  await a.click("#zap", { force: true });
+  await a.waitForTimeout(500);
+  assert.equal((await struck())[1], 1);
+  // Someone who plays with the clock doesn't get more zaps through.
+  await a.evaluate(() => (window.skip = 9_000));
+  await a.click("#zap", { force: true });
+  await a.waitForTimeout(500);
+  assert.equal((await struck())[1], 1, "the other side counts too");
+  await a.waitForSelector("#zap:not([aria-disabled])", { timeout: 9_500 });
+  await a.evaluate(() => (window.skip = 20_000));
+  await a.click("#zap");
+  await b.waitForFunction(() => window.buzzes === 2);
+  assert.equal((await struck())[0], "0", "the movement starts again");
+  await flowing(a, b);
+  await close(a, b);
+});
+
+test("a zap reaches someone who looks at another page", async () => {
+  const away = `Object.defineProperty(Document.prototype, "hidden", { get: () => window.away === true });`;
+  const a = await open();
+  const { b } = await meet(a, (link) => open(link, `(${spy})(); ${away}`));
+  await b.evaluate(() => (window.away = true));
+  await a.click("#zap");
+  await b.waitForFunction(() => document.title.includes("ZAP"));
+  await b.evaluate(() => (window.away = false));
+  await b.waitForFunction(() => document.title === "tailzap: video calls for two");
+  await close(a, b);
+});
+
+test("people who asked for less movement are not shaken", async () => {
+  const a = await open();
+  const { b } = await meet(a, (link) => open(link, spy, { calm: true }));
+  await a.click("#zap");
+  await b.waitForFunction(() => document.body.dataset.struck === "1");
+  assert.equal(await b.evaluate(() => getComputedStyle(document.querySelector(".frame")).animationName), "none");
+  await close(a, b);
+});
+
+test("a call without video never touches the camera", async () => {
+  const a = await open();
+  await a.click("[data-do=start-dark]");
+  await a.click("[data-do=direct-ok]");
+  await a.waitForFunction(() => document.querySelector("#link").value.includes("#"));
+  const b = await open(await a.inputValue("#link"));
+  await b.click("[data-do=join-dark]");
+  await Promise.all([until(a, "call"), until(b, "call")]);
+  for (const page of [a, b]) {
+    await page.waitForSelector("#them-dark .logo", { state: "visible" });
+    assert.deepEqual(await page.evaluate(() => window.seen.asked), ["audio"]);
+    assert.equal(await page.getAttribute("#camera", "aria-pressed"), "true");
+  }
+  // The tail shines when they speak.
+  await b.waitForFunction(() => Number(document.querySelector("#them-dark").style.getPropertyValue("--loud")) > 0.02);
+  // Loading the page again doesn't switch the camera on either.
+  a.on("dialog", (question) => question.accept());
+  await a.reload();
+  await until(a, "invite");
+  await a.waitForFunction(() => window.seen.asked.length > 0);
+  assert.deepEqual(await a.evaluate(() => window.seen.asked), ["audio"]);
+  await until(b, "over", 20_000);
+  await b.click("#over-first");
+  await Promise.all([until(a, "call"), until(b, "call")]);
+  // It goes on when someone wants it.
+  await a.click("#camera");
+  await b.waitForSelector("#them-dark", { state: "hidden" });
+  await flowing(b);
+  assert.deepEqual(await a.evaluate(() => window.seen.asked), ["audio", "video"]);
+  assert.deepEqual([...a.problems, ...b.problems], []);
+  await close(a, b);
+});
+
+test("the donation button is on every page", async () => {
+  const a = await open();
+  const link = "https://whydonate.com/fundraising/support-100-free-open-source-github-repositories";
+  const shown = async () => {
+    const button = a.locator(".donate:visible").first();
+    return [await button.getAttribute("href"), await button.getAttribute("target"), await button.getAttribute("rel")];
+  };
+  assert.deepEqual(await shown(), [link, "_blank", "noopener noreferrer"]);
+  await a.click("#home [data-do=about]");
+  assert.equal(await a.locator("#about .donate").getAttribute("href"), link);
+  await a.click("#about [data-do=close]");
+  const { b } = await meet(a, open);
+  await a.click("#end");
+  await until(a, "over");
+  assert.deepEqual(await shown(), [link, "_blank", "noopener noreferrer"]);
   await close(a, b);
 });
 
@@ -104,7 +256,7 @@ test("splashes make a sound, until someone doesn't want them to", async () => {
   assert.equal(await notes(a), 5, "five claps");
   await b.click("#splash");
   await b.click("#hush");
-  assert.equal(await b.getAttribute("#hush", "aria-label"), "Turn splash sounds on");
+  assert.equal(await b.getAttribute("#hush", "aria-label"), "Turn sounds on");
   await a.waitForTimeout(400);
   await a.click("#splash-2");
   await b.waitForTimeout(600);
@@ -174,7 +326,10 @@ test("mute, camera off and camera on", async () => {
   const { b } = await meet(a, open);
   await flowing(a, b);
   await a.click("#mic");
+  // The digits are asked for first, in the same place.
+  await b.click("[data-do=same]");
   await b.waitForFunction(() => document.querySelector("#call-note").textContent === "They are muted");
+  assert.ok(await b.isVisible("#call-note"));
   await a.click("#camera");
   await b.waitForSelector("#them-dark", { state: "visible" });
   assert.equal(await a.evaluate(() => document.querySelector("#me").srcObject.getVideoTracks()[0].readyState), "ended");
@@ -255,6 +410,11 @@ test("damaged links and blocked cameras are explained", async () => {
   await shy.click("[data-do=direct-ok]");
   await until(shy, "over");
   assert.equal(await shy.textContent("#over-title"), "tailzap can’t see you yet.");
+  await shy.click("#over-second");
+  await shy.click("[data-do=start-dark]");
+  await shy.click("[data-do=direct-ok]");
+  await until(shy, "over");
+  assert.equal(await shy.textContent("#over-title"), "tailzap can’t hear you yet.");
   await close(cut, shy);
 });
 

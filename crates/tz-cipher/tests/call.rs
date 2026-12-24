@@ -57,6 +57,9 @@ impl Pair {
                 Report::ToChannel(message) => {
                     self.order(now, 1 - from, Order::FromChannel(message));
                 }
+                Report::ToFiles(message) => {
+                    self.order(now, 1 - from, Order::FromFiles(message));
+                }
                 Report::Details { number, text } => {
                     self.sides[from].news.push(Report::Details { number, text });
                     if from == 1 && self.sides[1].news.len() == 1 {
@@ -144,12 +147,14 @@ fn a_call_from_the_first_letter_to_the_third_key() {
     pair.order(1_000, 0, Order::Address("candidate from A".to_owned()));
     pair.order(1_000, 1, Order::Reroute);
     pair.order(1_000, 0, Order::Say(b"hi".to_vec()));
+    pair.order(1_000, 0, Order::Give(b"piece".to_vec()));
     assert_eq!(pair.sides[0].news, [Report::Reroute]);
     assert_eq!(
         pair.sides[1].news,
         [
             Report::Address("candidate from A".to_owned()),
-            Report::Said(b"hi".to_vec())
+            Report::Said(b"hi".to_vec()),
+            Report::Given(b"piece".to_vec())
         ]
     );
     for secret in ["fingerprint", "candidate", "hi"] {
@@ -186,6 +191,40 @@ fn a_call_from_the_first_letter_to_the_third_key() {
         7,
         "key rounds during a call don't touch the server"
     );
+}
+
+#[test]
+fn nobody_can_add_repeat_or_change_a_piece_of_a_file() {
+    let mut pair = connected();
+    let [a, b] = &mut pair.sides;
+    let piece = Order::Give(b"a piece of a file".to_vec());
+    let sent = a.cipher.handle(0, piece, &mut SystemEntropy);
+    let [Report::ToFiles(sealed)] = &sent[..] else {
+        panic!("{sent:?}")
+    };
+    let mut receive = |bytes: Vec<u8>| {
+        b.cipher
+            .handle(0, Order::FromFiles(bytes), &mut SystemEntropy)
+    };
+    for at in 0..sealed.len() {
+        let mut changed = sealed.clone();
+        changed[at] ^= 1;
+        assert_eq!(receive(changed), [], "byte {at}");
+    }
+    assert_eq!(
+        receive(sealed.clone()),
+        [Report::Given(b"a piece of a file".to_vec())]
+    );
+    assert_eq!(receive(sealed.clone()), [], "the same piece again");
+    // A message is not a piece of a file, although both sides have the keys of both.
+    let said = b
+        .cipher
+        .handle(0, Order::Say(b"text".to_vec()), &mut SystemEntropy);
+    let [Report::ToChannel(said)] = &said[..] else {
+        panic!("{said:?}")
+    };
+    let order = Order::FromFiles(said[1..].to_vec());
+    assert_eq!(a.cipher.handle(0, order, &mut SystemEntropy), []);
 }
 
 #[test]

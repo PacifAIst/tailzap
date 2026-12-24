@@ -20,7 +20,7 @@ impl Entropy for Fixed {
     }
 }
 
-const STREAMS: [Stream; 3] = [Stream::Audio, Stream::Video, Stream::Data];
+const STREAMS: [Stream; 4] = [Stream::Audio, Stream::Video, Stream::Data, Stream::File];
 const MINUTE: u64 = 60_000;
 
 /// Two sessions that share a link, before any message.

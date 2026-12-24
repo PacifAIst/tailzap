@@ -29,6 +29,10 @@ pub enum Order {
     FromChannel(Vec<u8>),
     /// Something for the other person.
     Say(Vec<u8>),
+    /// A piece of a file for the other person.
+    Give(Vec<u8>),
+    /// A message has come through the channel for files.
+    FromFiles(Vec<u8>),
     /// The call is over. Forget every key.
     End,
 }
@@ -62,6 +66,10 @@ pub enum Report {
     },
     /// Something from the other person.
     Said(Vec<u8>),
+    /// Send this through the channel for files.
+    ToFiles(Vec<u8>),
+    /// A piece of a file from the other person.
+    Given(Vec<u8>),
     /// The other side does not hold the same keys. The call must end.
     Refused,
     /// One second has passed. Browsers slow down the timers of pages in the background, but not
@@ -82,6 +90,8 @@ impl Order {
             Self::FromChannel(message) => pack(5, &[message]),
             Self::Say(message) => pack(6, &[message]),
             Self::End => pack(7, &[]),
+            Self::Give(piece) => pack(8, &[piece]),
+            Self::FromFiles(message) => pack(9, &[message]),
         }
     }
 
@@ -109,6 +119,8 @@ impl Order {
             5 => Self::FromChannel(one_part(message)?),
             6 => Self::Say(one_part(message)?),
             7 => nothing(message).map(|()| Self::End)?,
+            8 => Self::Give(one_part(message)?),
+            9 => Self::FromFiles(one_part(message)?),
             _ => return None,
         })
     }
@@ -129,6 +141,8 @@ impl Report {
             Self::Said(message) => pack(7, &[message]),
             Self::Refused => pack(8, &[]),
             Self::Second => pack(9, &[]),
+            Self::ToFiles(message) => pack(10, &[message]),
+            Self::Given(piece) => pack(11, &[piece]),
         }
     }
 
@@ -158,6 +172,8 @@ impl Report {
             7 => Self::Said(one_part(message)?),
             8 => nothing(message).map(|()| Self::Refused)?,
             9 => nothing(message).map(|()| Self::Second)?,
+            10 => Self::ToFiles(one_part(message)?),
+            11 => Self::Given(one_part(message)?),
             _ => return None,
         })
     }
@@ -190,6 +206,8 @@ mod tests {
             Order::FromServer(bytes.clone()),
             Order::FromChannel(Vec::new()),
             Order::Say(bytes.clone()),
+            Order::Give(bytes.clone()),
+            Order::FromFiles(bytes.clone()),
             Order::End,
         ] {
             assert_eq!(Order::unpack(&order.pack()), Some(order));
@@ -209,6 +227,8 @@ mod tests {
                 code: "042 917".to_owned(),
             },
             Report::Said(bytes.clone()),
+            Report::ToFiles(bytes.clone()),
+            Report::Given(bytes.clone()),
             Report::Refused,
             Report::Second,
         ] {

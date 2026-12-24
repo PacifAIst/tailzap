@@ -1643,6 +1643,7 @@ dependencies = [
  "serde_json",
  "tz-wire",
  "wasm-bindgen",
+ "wasm-bindgen-futures",
  "web-sys",
 ]
 
@@ -1663,6 +1664,14 @@ dependencies = [
  "serde",
  "tz-wire",
  "worker",
+]
+
+[[package]]
+name = "tz-voice"
+version = "0.1.0"
+dependencies = [
+ "tz-wire",
+ "wasm-bindgen",
 ]
 
 [[package]]

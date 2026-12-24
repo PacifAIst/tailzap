@@ -1,18 +1,25 @@
 //! Reads a network from a TensorFlow Lite file.
 //!
 //! Such a file is a "flat buffer": tables that say where to find other tables. This reads only what
-//! our two networks use.
+//! our three networks use.
 
 /// The kinds of steps in our networks, by their numbers in the file.
 pub(crate) mod kind {
     pub(crate) const ADD: i32 = 0;
+    pub(crate) const AVERAGE: i32 = 1;
     pub(crate) const CONV: i32 = 3;
     pub(crate) const DEPTHWISE: i32 = 4;
     pub(crate) const DEQUANTIZE: i32 = 6;
+    pub(crate) const LOGISTIC: i32 = 14;
     pub(crate) const MAX_POOL: i32 = 17;
+    pub(crate) const MUL: i32 = 18;
     pub(crate) const RELU: i32 = 19;
+    pub(crate) const RESIZE: i32 = 23;
+    /// Google's own. Our network has one: it makes four points of every point.
+    pub(crate) const SPECIAL: i32 = 32;
     pub(crate) const PAD: i32 = 34;
     pub(crate) const PRELU: i32 = 54;
+    pub(crate) const HARD_SWISH: i32 = 117;
 }
 
 #[derive(Clone, Copy)]

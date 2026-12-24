@@ -113,7 +113,7 @@ for n, wire in enumerate(V["rounds"]):
         code = int.from_bytes(derive(label, transcript + nonce, label, b"", 8), "little") % 10**6
         same("code", f"{code // 1000:03} {code % 1000:03}", V["code"])
         b_to_a = expand(root, b"tailzap v1 call signal", b"b2a", 32)
-    for _ in range(3):
+    for _ in range(4):
         f = next(frames)
         assert f["key"] == n + 1 and f["from"] == "a"
         same("frame", a_keys.seal(f["stream"], f["clear"], un(f["plain"])), f["sealed"])

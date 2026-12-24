@@ -114,8 +114,8 @@ impl Item {
             Self::Halo => (v(0., 16.4, -2.), 18.5),
             Self::Shades | Self::HeartShades => (v(0., 2.5, 3.), 16.5),
             Self::Moustache => (v(0., -2.2, 5.), 13.5),
-            Self::Whiskers => (v(0., -0.6, 5.), 23.0),
-            Self::Blush => (v(0., -0.3, 4.), 21.0),
+            Self::Whiskers => (v(0., -1.5, 5.), 24.0),
+            Self::Blush => (v(0., -1.5, 4.), 17.0),
             Self::Chain => (v(0., -17.4, 1.), 15.5),
             Self::Bow => (v(0., -14.4, 2.), 13.5),
         }

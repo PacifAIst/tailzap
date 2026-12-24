@@ -38,34 +38,30 @@ fn main() -> Result {
     }
 }
 
-/// The page: three programs, for the page itself, for the worker that holds the keys, and for the one
-/// that follows a face.
+/// The programs of the page: the page itself, the worker that holds the keys, the worker that looks at
+/// the camera picture, and the voices.
+const PROGRAMS: [&str; 4] = ["tz-web", "tz-cipher", "tz-face", "tz-voice"];
+
+/// The page: everything in `web`, the programs, and the networks for the camera picture.
 fn web(root: &Path) -> Result {
     let dist = root.join("dist");
     if dist.exists() {
         fs::remove_dir_all(&dist)?;
     }
     copy(&root.join("web"), &dist)?;
-    run(Command::new(env!("CARGO")).current_dir(root).args([
-        "build",
-        "--release",
-        "--target",
-        TARGET,
-        "-p",
-        "tz-web",
-        "-p",
-        "tz-cipher",
-        "-p",
-        "tz-face",
-    ]))?;
+    copy(&root.join("crates/tz-face/models"), &dist.join("networks"))?;
+    run(Command::new(env!("CARGO"))
+        .current_dir(root)
+        .args(["build", "--release", "--target", TARGET])
+        .args(PROGRAMS.iter().flat_map(|name| ["-p", name])))?;
     let target = env::var_os("CARGO_TARGET_DIR").map_or_else(|| root.join("target"), PathBuf::from);
-    for name in ["tz_web", "tz_cipher", "tz_face"] {
+    for name in PROGRAMS.map(|name| name.replace('-', "_")) {
         Bindgen::new()
             .input_path(
                 target
                     .join(TARGET)
                     .join("release")
-                    .join(name)
+                    .join(&name)
                     .with_extension("wasm"),
             )
             .web(true)?

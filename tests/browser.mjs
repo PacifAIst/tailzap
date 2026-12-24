@@ -1,7 +1,9 @@
 // Two people in two browser windows, with the cameras that Chromium makes up for tests.
 import assert from "node:assert/strict";
 import { chromium } from "playwright-core";
-import { existsSync, readdirSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+
+const read = (name) => readFileSync(new URL(name, import.meta.url));
 
 export function findChromium() {
   if (process.env.CHROMIUM) return process.env.CHROMIUM;
@@ -17,6 +19,8 @@ export async function launch(more = [], executablePath = findChromium()) {
   return chromium.launch({
     executablePath,
     channel: executablePath ? undefined : "chrome",
+    // Without this, file names could only have English letters.
+    env: { ...process.env, LC_ALL: "C.UTF-8" },
     args: [
       "--use-fake-device-for-media-stream",
       "--use-fake-ui-for-media-stream",
@@ -86,6 +90,9 @@ export const spy = () => {
       super.send(data);
     }
   };
+  // How much was sent over each channel, and how often: "tailzap" for messages, "files" for files.
+  window.seen.bytes = {};
+  window.seen.pieces = [];
   const start = OscillatorNode.prototype.start;
   AudioScheduledSourceNode.prototype.start = AudioBufferSourceNode.prototype.start = function (...when) {
     window.seen.notes++;
@@ -93,10 +100,30 @@ export const spy = () => {
   };
   const send = RTCDataChannel.prototype.send;
   RTCDataChannel.prototype.send = function (data) {
-    window.seen.sent.push(new TextDecoder("latin1").decode(data));
+    window.seen.bytes[this.label] = (window.seen.bytes[this.label] ?? 0) + data.byteLength;
+    if (this.label === "files") {
+      if (window.seen.pieces.length < 3) window.seen.pieces.push(new TextDecoder("latin1").decode(data));
+      // `lose` lets a test take away some of the pieces.
+      if (window.lose?.()) return undefined;
+    } else {
+      window.seen.sent.push(new TextDecoder("latin1").decode(data));
+    }
     return send.call(this, data);
   };
+  const ask = navigator.mediaDevices?.getUserMedia;
+  if (ask) {
+    window.seen.asked = [];
+    navigator.mediaDevices.getUserMedia = function (wish) {
+      window.seen.asked.push(Object.keys(wish).sort().join(" and "));
+      return ask.call(this, wish);
+    };
+  }
 };
+
+/** A person from `people` sits in front of the camera, instead of the test picture of the browser. */
+export const as = (name, { size = { width: 360, height: 640 }, more = "" } = {}) =>
+  `(${spy})(); ${read("people/camera.js")}
+   standIn(${JSON.stringify(read(`people/${name}.jpg`).toString("base64"))}, ${JSON.stringify(size)}); ${more}`;
 
 /** What has arrived from the other person. */
 export const arrived = (page) =>

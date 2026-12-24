@@ -1,10 +1,13 @@
-//! Everything 3D in tailzap: the eight splashes, and the twelve things to wear.
+//! Everything that tailzap draws: the eight splashes, the twelve things to wear, and the eight
+//! backdrops.
 //!
-//! No model files. Every figure is made of soft shapes (`shape`), like modelling clay, and turned
-//! into triangles once (`mesh`). `figure` and `outfit` have the figures. `scene` says how splashes
-//! move, and `wear` where things sit on a head. `painter` draws, for `stage` (the canvas over the
-//! picture) and `portrait` (the camera picture itself).
+//! There are no model files. Every figure is made of soft shapes (`shape`), like modelling clay, and
+//! turned into triangles once (`mesh`). `figure` and `outfit` have the figures. `scene` says how
+//! splashes move, and `wear` where things sit on a head. `backdrop` has what can be behind a person.
+//! `painter` draws, for `stage` (the canvas over the picture) and `portrait` (the camera picture
+//! itself).
 
+mod backdrop;
 mod figure;
 mod math;
 mod mesh;
@@ -16,7 +19,8 @@ mod shape;
 mod stage;
 mod wear;
 
-pub use portrait::Portrait;
+pub use backdrop::Backdrop;
+pub use portrait::{Change, Portrait};
 pub use scene::{SECONDS, Splash};
 pub use stage::Stage;
 pub use wear::{Item, Place};
