@@ -22,9 +22,9 @@ wasm-bindgen = "0.2"
 wasm-bindgen-futures = "0.4"
 web-sys = { version = "0.3", features = [
     "AddEventListenerOptions", "AudioBuffer", "AudioBufferSourceNode", "AudioContext", "AudioDestinationNode", "AudioNode", "AudioParam", "AudioScheduledSourceNode",
-    "BaseAudioContext", "BinaryType", "BiquadFilterNode", "BiquadFilterType", "CanvasRenderingContext2d", "Clipboard", "CloseEvent", "CssStyleDeclaration", "Document", "DomRect", "DynamicsCompressorNode", "Element",
+    "BaseAudioContext", "BinaryType", "BiquadFilterNode", "BiquadFilterType", "CanvasRenderingContext2d", "Clipboard", "CloseEvent", "ContextAttributes2d", "CssStyleDeclaration", "Document", "DomRect", "DynamicsCompressorNode", "Element",
     "Event", "EventTarget", "GainNode", "History", "HtmlButtonElement", "HtmlCanvasElement", "HtmlCollection", "HtmlDialogElement", "HtmlElement",
-    "HtmlInputElement", "HtmlVideoElement", "Location", "MediaDeviceInfo", "MediaDeviceKind", "MediaDevices",
+    "HtmlInputElement", "HtmlVideoElement", "ImageData", "Location", "MediaDeviceInfo", "MediaDeviceKind", "MediaDevices",
     "MediaQueryList", "MediaStream", "MediaStreamConstraints", "MediaStreamTrack", "MessageEvent", "Navigator", "Node", "OscillatorNode", "OscillatorType",
     "Performance", "PointerEvent", "RtcBundlePolicy", "RtcConfiguration", "RtcDataChannel", "RtcDataChannelInit", "RtcDataChannelState",
     "RtcDataChannelType", "RtcIceCandidate", "RtcIceCandidateInit", "RtcIceTransportPolicy", "RtcOfferOptions",

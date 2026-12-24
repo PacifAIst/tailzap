@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import { serve } from "./server.mjs";
-import { launch, meet, person, stage, until } from "./browser.mjs";
+import { arrived, flowing, launch, meet, person, spy, stage, until } from "./browser.mjs";
 
 let server, browser;
 before(async () => {
@@ -14,74 +14,8 @@ after(async () => {
   await server.stop();
 });
 
-/** Keeps hold of the browser objects that the page creates, so that a test can look at them. */
-const spy = () => {
-  window.seen = { calls: [], sockets: [], sent: [], notes: 0 };
-  const Call = window.RTCPeerConnection;
-  window.RTCPeerConnection = class extends Call {
-    constructor(...options) {
-      super(...options);
-      window.seen.calls.push(this);
-    }
-  };
-  const Socket = window.WebSocket;
-  window.WebSocket = class extends Socket {
-    constructor(...options) {
-      super(...options);
-      window.seen.sockets.push(this);
-    }
-    send(data) {
-      if (typeof data !== "string") window.seen.sent.push(new TextDecoder("latin1").decode(data));
-      super.send(data);
-    }
-  };
-  const start = OscillatorNode.prototype.start;
-  AudioScheduledSourceNode.prototype.start = AudioBufferSourceNode.prototype.start = function (...when) {
-    window.seen.notes++;
-    return start.apply(this, when);
-  };
-  const send = RTCDataChannel.prototype.send;
-  RTCDataChannel.prototype.send = function (data) {
-    window.seen.sent.push(new TextDecoder("latin1").decode(data));
-    return send.call(this, data);
-  };
-};
-
 const open = (link, before = spy, more = {}) => person(browser, link ?? server.url, { before, ...more });
 const close = (...pages) => Promise.all(pages.map((page) => page.context().close()));
-
-/** What has arrived from the other person. */
-const arrived = (page) =>
-  page.evaluate(async () => {
-    const stats = [...(await window.seen.calls.at(-1).getStats()).values()];
-    const of = (kind) => stats.find((entry) => entry.type === "inbound-rtp" && entry.kind === kind) ?? {};
-    const codec = stats.find((entry) => entry.id === of("video").codecId)?.mimeType;
-    return {
-      codec,
-      received: of("video").framesReceived ?? 0,
-      decoded: of("video").framesDecoded ?? 0,
-      sound: of("audio").totalAudioEnergy ?? 0,
-      time: document.querySelector("#them").currentTime,
-    };
-  });
-
-/** Fails unless picture and sound are arriving right now. */
-async function flowing(...pages) {
-  for (const page of pages) {
-    const before = await arrived(page);
-    let now = before;
-    const more = () => ({
-      picture: now.decoded > before.decoded + 10,
-      movement: now.time > before.time + 0.3,
-      sound: now.sound > before.sound,
-    });
-    for (let tries = 0; tries < 60 && !Object.values(more()).every(Boolean); tries++) {
-      await page.waitForTimeout(250);
-      now = await arrived(page);
-    }
-    assert.deepEqual(more(), { picture: true, movement: true, sound: true });
-  }
-}
 
 test("two people see and hear each other, and can check that nobody is in between", async () => {
   const a = await open();

@@ -16,7 +16,9 @@ mod settings;
 mod sound;
 mod splash;
 mod tail;
+mod tray;
 mod turn;
+mod wear;
 
 use wasm_bindgen::prelude::*;
 

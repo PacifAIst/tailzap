@@ -31,6 +31,16 @@ pub struct Picture {
 pub struct Media {
     pub sound: Option<MediaStreamTrack>,
     pub picture: Option<Picture>,
+    /// The same picture with a hat on, while something is worn.
+    pub dressed: Option<MediaStreamTrack>,
+}
+
+impl Media {
+    /// The picture that both people see.
+    pub fn shown(&self) -> Option<&MediaStreamTrack> {
+        let picture = self.picture.as_ref()?;
+        Some(self.dressed.as_ref().unwrap_or(&picture.track))
+    }
 }
 
 impl Drop for Picture {
@@ -111,6 +121,7 @@ fn sort(stream: &MediaStream) -> Media {
             track: smooth(track),
             front: true,
         }),
+        dressed: None,
     }
 }
 

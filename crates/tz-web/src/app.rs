@@ -2,6 +2,7 @@
 
 use futures_util::StreamExt as _;
 use tz_crypto::{Entropy as _, LinkError, LinkSecret, SystemEntropy};
+use tz_fx::Item;
 use tz_wire::keys::{Order, Report};
 use tz_wire::room::closed;
 use wasm_bindgen::{JsCast, JsValue};
@@ -13,8 +14,8 @@ use web_sys::{
 
 use crate::call::{self, Call};
 use crate::dom::{
-    Listener, Result, by_id, close_dialogs, document, now, open_dialog, page, set, set_text, show,
-    sleep, wait, window,
+    Listener, Result, by_id, close_dialogs, document, is_open, now, open_dialog, page, set,
+    set_text, show, sleep, wait, window,
 };
 use crate::event::{Event, Events};
 use crate::keys::Keys;
@@ -22,8 +23,9 @@ use crate::media::{self, Media, Picture, Problem};
 use crate::over::Reason;
 use crate::server::{self, Server};
 use crate::settings::{self, Settings};
-use crate::splash::{self, Splashes};
-use crate::{qr, tail, turn};
+use crate::splash::Splashes;
+use crate::wear::{self, Closet};
+use crate::{qr, tail, tray, turn};
 
 /// Where the link is kept until the tab is closed, so that reloading the page doesn't lose it.
 const LINK: &str = "tailzap.link";
@@ -116,6 +118,10 @@ struct App {
     surprised: f64,
     /// Splashes make no sound.
     quiet: bool,
+    /// Things to wear, once the person has asked for them.
+    closet: Option<Closet>,
+    /// Something is worn, but there is no face.
+    faceless: bool,
     muted: bool,
     dark: bool,
     front: bool,
@@ -205,7 +211,7 @@ fn listen(events: &Events) {
     // Tap twice on the picture for hearts, once to close the tray.
     let (send, last) = (events.clone(), std::cell::Cell::new(f64::MIN));
     Listener::new(&by_id("them"), "pointerup", move |_| {
-        splash::show_tray(false);
+        tray::close();
         if now() - last.replace(now()) < DOUBLE_TAP_MS {
             last.set(f64::MIN);
             send.send(Event::Do("splash-0".to_owned()));
@@ -219,6 +225,7 @@ fn listen(events: &Events) {
     Listener::new(&document(), "visibilitychange", move |_| {
         if document().hidden() {
             left.set(now());
+            send.send(Event::Away);
         } else {
             send.send(Event::Back(now() - left.get()));
         }
@@ -265,6 +272,8 @@ impl App {
             splashed: 0.0,
             surprised: 0.0,
             quiet: settings::is_quiet(),
+            closet: None,
+            faceless: false,
             muted: false,
             dark: false,
             front: true,
@@ -276,7 +285,9 @@ impl App {
             Event::Do(name) => self.act(&name).await,
             Event::Typed(text) => self.type_text(text.trim()),
             Event::Address => self.arrive(),
+            Event::Away => self.show_plain(true).await,
             Event::Back(away) => {
+                self.show_plain(false).await;
                 if away > AWAY_MS && self.server.is_some() {
                     self.connect();
                 }
@@ -291,6 +302,7 @@ impl App {
             }
             Event::Call(number, news) if number == self.call_number => self.call_news(news),
             Event::Server(..) | Event::Call(..) => {}
+            Event::Closet(news) => self.closet_news(news).await,
             Event::TurnTested(result) => {
                 set_text("test-result", result);
             }
@@ -476,7 +488,17 @@ impl App {
                     },
                 );
             }
-            "tray" => splash::toggle_tray(),
+            "tray" => {
+                tray::toggle("tray");
+            }
+            "wear" => self.open_closet(),
+            "undress" => self.change_clothes(None).await,
+            name if name.starts_with("wear-") => {
+                let number = name["wear-".len()..].parse();
+                if let Some(item) = number.ok().and_then(Item::from_number) {
+                    self.change_clothes(Some(item)).await;
+                }
+            }
             "hush" => {
                 self.quiet = !self.quiet;
                 settings::keep_quiet(self.quiet);
@@ -567,6 +589,7 @@ impl App {
         match answer {
             Ok(media) => {
                 self.media = Some(media);
+                self.dress();
                 self.show_me();
                 self.mute(self.muted);
                 self.connect();
@@ -754,7 +777,12 @@ impl App {
         let _ = by_id::<HtmlVideoElement>("them").play();
         show("flip", is_touch());
         self.show_quiet();
-        self.splashes.get_or_insert_with(Splashes::new).prepare();
+        let splashes = self.splashes.get_or_insert_with(Splashes::new);
+        splashes.prepare();
+        // Without 3D, a call is still a call.
+        for button in ["splash", "wear"] {
+            show(button, splashes.can_draw());
+        }
     }
 
     /// The browser refused something that should always work. In a call there is another chance a few
@@ -791,6 +819,9 @@ impl App {
         }
         if self.stage == Stage::Call {
             self.watch().await;
+            if is_open("safety") {
+                self.show_route().await;
+            }
         }
     }
 
@@ -848,6 +879,7 @@ impl App {
         let note = match (self.lost, self.audible) {
             (Some(_), _) => "Looking for a new way",
             (None, false) => "They are muted",
+            (None, true) if self.faceless => "tailzap can’t see your face",
             (None, true) => "",
         };
         set_text("call-note", note);
@@ -952,6 +984,10 @@ impl App {
         if let Some(media) = &mut self.media {
             media.picture = None;
         }
+        if let Some(closet) = &self.closet {
+            closet.stop();
+        }
+        self.see_face(true);
         page("camera", "off");
         self.tell_senses();
     }
@@ -975,11 +1011,9 @@ impl App {
         if self.dark {
             return;
         }
-        if let Some(call) = &self.call {
-            call.show(Some(&picture.track)).await;
-        }
         media.picture = Some(picture);
-        self.show_me();
+        self.dress();
+        self.show_picture().await;
         self.tell_senses();
     }
 
@@ -988,9 +1022,136 @@ impl App {
         page("camera", if picture.is_some() { "on" } else { "off" });
         let Some(picture) = picture else { return };
         page("mirror", if picture.front { "yes" } else { "no" });
-        if let Ok(stream) = MediaStream::new() {
-            stream.add_track(&picture.track);
+        let shown = self.media.as_ref().and_then(Media::shown);
+        if let (Ok(stream), Some(track)) = (MediaStream::new(), shown) {
+            stream.add_track(track);
             by_id::<HtmlVideoElement>("me").set_src_object(Some(&stream));
+        }
+    }
+
+    /// Gives both people the picture that they should see now.
+    async fn show_picture(&self) {
+        let shown = self.media.as_ref().and_then(Media::shown);
+        if let Some(call) = &self.call {
+            call.show(shown).await;
+        }
+        self.show_me();
+    }
+
+    // ---- Things to wear ---------------------------------------------------------------------
+
+    fn open_closet(&mut self) {
+        if !tray::toggle("closet") {
+            return;
+        }
+        if let Some(splashes) = &self.splashes {
+            splashes.prepare_items();
+        }
+        if self.closet.is_none() {
+            self.closet = Closet::open(&self.events).ok();
+            let note = if self.closet.is_some() {
+                "Loading. Only the first time takes a moment."
+            } else {
+                "This browser can’t draw these."
+            };
+            set_text("closet-note", note);
+        }
+    }
+
+    /// Puts one thing on or off, or takes everything off.
+    async fn change_clothes(&mut self, item: Option<Item>) {
+        let Some(closet) = &self.closet else { return };
+        let was_empty = closet.is_empty();
+        match item {
+            Some(item) => closet.change(item),
+            None => closet.undress(),
+        }
+        let empty = closet.is_empty();
+        self.show_clothes();
+        if empty {
+            self.undress().await;
+        } else if was_empty {
+            self.dress();
+        }
+    }
+
+    /// Marks the buttons of everything that is worn.
+    fn show_clothes(&self) {
+        let closet = self.closet.as_ref();
+        for item in Item::ALL {
+            let worn = closet.is_some_and(|closet| closet.wears(item));
+            let id = format!("wear-{}", item as u8);
+            set(&id, "aria-pressed", if worn { "true" } else { "false" });
+        }
+        show("undress", closet.is_some_and(|closet| !closet.is_empty()));
+    }
+
+    /// Sends the camera's pictures through the closet, if there is something to put on.
+    fn dress(&self) {
+        let picture = self.media.as_ref().and_then(|media| media.picture.as_ref());
+        if let (Some(closet), Some(picture)) = (&self.closet, picture)
+            && closet.is_ready()
+            && !closet.is_empty()
+        {
+            closet.start(&picture.track);
+        }
+    }
+
+    async fn undress(&mut self) {
+        if let Some(closet) = &self.closet {
+            closet.stop();
+        }
+        if let Some(media) = &mut self.media {
+            media.dressed = None;
+        }
+        self.see_face(true);
+        self.show_picture().await;
+    }
+
+    /// Browsers stop drawing in the background. So while the person looks at something else, the
+    /// camera's own picture goes out.
+    async fn show_plain(&mut self, plain: bool) {
+        let worn = self
+            .closet
+            .as_ref()
+            .filter(|closet| closet.is_ready() && !closet.is_empty());
+        let (Some(closet), Some(media)) = (worn, &mut self.media) else {
+            return;
+        };
+        media.dressed = (!plain).then(|| closet.track());
+        self.show_picture().await;
+    }
+
+    fn see_face(&mut self, seen: bool) {
+        self.faceless = !seen;
+        self.note();
+    }
+
+    async fn closet_news(&mut self, news: wear::News) {
+        use wear::News;
+        match news {
+            News::Ready => {
+                set_text("closet-note", "");
+                self.dress();
+            }
+            News::Dressed => {
+                let worn = self.closet.as_ref().filter(|closet| !closet.is_empty());
+                if let (Some(closet), Some(media)) = (worn, &mut self.media) {
+                    media.dressed = Some(closet.track());
+                    self.show_picture().await;
+                }
+            }
+            // The other camera rarely shows the person who holds the phone.
+            News::Face(seen) => self.see_face(seen || !self.front),
+            News::Broken => {
+                self.undress().await;
+                self.closet = None;
+                self.show_clothes();
+                set_text(
+                    "closet-note",
+                    "This did not load. Update your browser, or try again later.",
+                );
+            }
         }
     }
 
@@ -1004,6 +1165,10 @@ impl App {
                 "Direct, from browser to browser."
             };
             set_text("route", words);
+            let sent = route.sent.map(|[wide, high, speed]| {
+                format!("{wide} by {high} points, {speed:.0} times per second.")
+            });
+            set_text("sent", sent.as_deref().unwrap_or("None at the moment."));
         }
     }
 
@@ -1038,7 +1203,7 @@ impl App {
         set("progress", "data-step", "0");
         show("them-dark", false);
         page("swap", "no");
-        splash::show_tray(false);
+        tray::close();
         page("key", "");
         by_id::<Element>("words").set_inner_html("");
     }
@@ -1051,6 +1216,11 @@ impl App {
         self.server_failed = 0;
         self.server_number += 1;
         self.media = None;
+        // What was worn is put on again in the next call.
+        if let Some(closet) = &self.closet {
+            closet.stop();
+        }
+        self.see_face(true);
         self.dark = false;
         self.front = true;
         press("camera", false, "i-camera", "Turn camera off");

@@ -35,6 +35,8 @@ pub struct Route {
     pub relayed: bool,
     /// The version of the browser's own encryption underneath ours.
     pub dtls: &'static str,
+    /// The size of the picture that this side sends, and how many leave per second.
+    pub sent: Option<[f64; 3]>,
 }
 
 /// The connection of one call. Closes when dropped.
@@ -163,7 +165,7 @@ impl Call {
         let track = if kind == "video" {
             prefer_formats(line);
             self.picture = Some(sender.clone());
-            media.picture.as_ref().map(|picture| &picture.track)
+            media.shown()
         } else {
             media.sound.as_ref()
         };
@@ -256,7 +258,20 @@ impl Call {
             Some("FEFD") => "DTLS 1.2",
             _ => "DTLS",
         };
-        Some(Route { relayed, dtls })
+        let picture = find(&|entry| {
+            text(entry, "type").as_deref() == Some("outbound-rtp")
+                && text(entry, "kind").as_deref() == Some("video")
+        });
+        let number = |name: &str| Reflect::get(picture?, &name.into()).ok()?.as_f64();
+        let sent = match ["frameWidth", "frameHeight", "framesPerSecond"].map(number) {
+            [Some(wide), Some(high), Some(speed)] => Some([wide, high, speed]),
+            _ => None,
+        };
+        Some(Route {
+            relayed,
+            dtls,
+            sent,
+        })
     }
 }
 

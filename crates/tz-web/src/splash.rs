@@ -1,12 +1,12 @@
-//! Splashes: the tray with the eight buttons, and the canvas over the picture.
+//! Splashes on the canvas over the picture, and the pictures on the buttons of both trays.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
-use tz_fx::{Splash, Stage};
+use tz_fx::{Item, Splash, Stage};
 use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::spawn_local;
-use web_sys::{CanvasRenderingContext2d, Element, HtmlCanvasElement};
+use web_sys::{CanvasRenderingContext2d, HtmlCanvasElement};
 
 use crate::dom::{Result, by_id, document, is_calm, now, sleep, window};
 use crate::sound::Speaker;
@@ -20,6 +20,8 @@ struct Show {
     /// Whether the next picture has been asked for.
     running: RefCell<bool>,
     next: RefCell<Option<Closure<dyn Fn()>>>,
+    /// Whether the things to wear have their pictures.
+    items: Cell<bool>,
 }
 
 /// Plays splashes. Does nothing if the browser can't draw in 3D: a call is still a call.
@@ -31,6 +33,10 @@ impl Splashes {
         Self(Show::new().ok())
     }
 
+    pub fn can_draw(&self) -> bool {
+        self.0.is_some()
+    }
+
     /// Makes the figures and the pictures on the buttons, one at a time, so that the call doesn't
     /// notice.
     pub fn prepare(&self) {
@@ -39,12 +45,24 @@ impl Splashes {
             while show.stage.borrow_mut().prepare().unwrap_or_default() {
                 sleep(60).await;
             }
-            // A splash from the other side may be playing on the same canvas.
-            while *show.running.borrow() {
-                sleep(300).await;
-            }
+            show.finish().await;
             for splash in Splash::ALL {
-                let _ = show.label(splash);
+                let _ = show.label("splash", splash as u8, |stage| stage.still(splash, BUTTON));
+            }
+        });
+    }
+
+    /// Makes the pictures of the things to wear.
+    pub fn prepare_items(&self) {
+        let Some(show) = self.0.clone() else { return };
+        if show.items.replace(true) {
+            return;
+        }
+        spawn_local(async move {
+            for item in Item::ALL {
+                show.finish().await;
+                let _ = show.label("wear", item as u8, |stage| stage.item(item, BUTTON));
+                sleep(30).await;
             }
         });
     }
@@ -68,6 +86,7 @@ impl Show {
             speaker: Speaker::new().ok(),
             running: RefCell::new(false),
             next: RefCell::new(None),
+            items: Cell::new(false),
         });
         let this = Rc::downgrade(&show);
         *show.next.borrow_mut() = Some(Closure::<dyn Fn()>::new(move || {
@@ -95,10 +114,21 @@ impl Show {
         }
     }
 
-    /// Draws the picture on one button.
-    fn label(&self, splash: Splash) -> Result {
-        let id = format!("splash-{}", splash as u8);
-        let Some(button) = document().get_element_by_id(&id) else {
+    /// Waits until no splash is playing, because everything is drawn on the same canvas.
+    async fn finish(&self) {
+        while *self.running.borrow() {
+            sleep(300).await;
+        }
+    }
+
+    /// Puts a picture on a button.
+    fn label(
+        &self,
+        name: &str,
+        number: u8,
+        draw: impl FnOnce(&mut Stage) -> Result<&HtmlCanvasElement>,
+    ) -> Result {
+        let Some(button) = document().get_element_by_id(&format!("{name}-{number}")) else {
             return Ok(());
         };
         let button: HtmlCanvasElement = button
@@ -110,25 +140,9 @@ impl Show {
         let pen: CanvasRenderingContext2d =
             button.get_context("2d")?.ok_or("no pen")?.unchecked_into();
         let mut stage = self.stage.borrow_mut();
-        let picture = stage.still(splash, BUTTON)?;
+        let picture = draw(&mut stage)?;
         pen.draw_image_with_html_canvas_element(picture, 0.0, 0.0)?;
         // Leaves the large canvas empty again.
         stage.draw(now()).map(drop)
     }
-}
-
-/// Opens or closes the tray.
-pub fn toggle_tray() {
-    let tray: Element = by_id("tray");
-    let open = tray.has_attribute("hidden");
-    show_tray(open);
-}
-
-pub fn show_tray(open: bool) {
-    crate::dom::show("tray", open);
-    crate::dom::set(
-        "splash",
-        "aria-expanded",
-        if open { "true" } else { "false" },
-    );
 }

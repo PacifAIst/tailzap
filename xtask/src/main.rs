@@ -38,7 +38,8 @@ fn main() -> Result {
     }
 }
 
-/// The page: two programs, for the page itself and for the worker that holds the keys.
+/// The page: three programs, for the page itself, for the worker that holds the keys, and for the one
+/// that follows a face.
 fn web(root: &Path) -> Result {
     let dist = root.join("dist");
     if dist.exists() {
@@ -54,9 +55,11 @@ fn web(root: &Path) -> Result {
         "tz-web",
         "-p",
         "tz-cipher",
+        "-p",
+        "tz-face",
     ]))?;
     let target = env::var_os("CARGO_TARGET_DIR").map_or_else(|| root.join("target"), PathBuf::from);
-    for name in ["tz_web", "tz_cipher"] {
+    for name in ["tz_web", "tz_cipher", "tz_face"] {
         Bindgen::new()
             .input_path(
                 target
@@ -77,6 +80,8 @@ fn web(root: &Path) -> Result {
             .args(["-O3", "-o"])
             .args([&program, &program])
             .args(FEATURES)
+            // Only this one works with vectors. Browsers without them can still make calls.
+            .args((name == "tz_face").then_some("--enable-simd"))
             .status();
         let size = fs::metadata(&program)?.len() / 1024;
         let how = if done.is_ok_and(|status| status.success()) {
@@ -119,6 +124,7 @@ fn pack(root: &Path) -> Result {
         .replace("directory = \"dist\"", "directory = \"page\"")
         .replace("[build]\ncommand = \"cargo xtask build\"\n\n", "");
     fs::write(ready.join("wrangler.toml"), settings)?;
+    fs::copy(root.join("xtask/START.txt"), ready.join("START.txt"))?;
     println!("{}", ready.display());
     Ok(())
 }

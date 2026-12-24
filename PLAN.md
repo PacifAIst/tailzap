@@ -1,6 +1,6 @@
 # tailzap: build plan
 
-**Status, 24 December 2026: steps 1 to 6 are built and tested on computers. Next come the face effects (step 7) and real phones (step 8).**
+**Status, 24 December 2026: steps 1 to 7 are built and tested on computers. Next come real phones and the first deploy (step 8).**
 
 A mini TikTok for two: one-to-one video chat in the browser, with 3D splashes and face effects. A opens the page and shares a link or QR code. B opens it and the video connects directly between them. There is nothing to install and no account. On top of WebRTC's own encryption we add a post-quantum layer whose keys change every 2 minutes.
 
@@ -157,8 +157,9 @@ One person filling in TURN is normally enough. If the other person's network blo
 - The other person sees exactly what you see, even on a weak phone.
 - The face is found on your own device. No face data is sent or stored.
 - The gold chain hangs from an estimated point under the chin, because the tracker stops there.
-- **Tracker:** Google's two small face models (Apache-2.0) run in Rust with `tract`. They load only when someone opens this tray, so the call itself still starts fast.
-- **If phones are too slow:** track 15 times a second and smooth in between, then lower the picture to 540p. The last resort is Google's MediaPipe, which is bigger and not Rust.
+- **Tracker:** Google's two small face models (Apache-2.0) run in Rust. We wrote a small engine for them instead of using `tract`: it gives the same numbers, is three times as fast, and the whole tracker is 1.3 MB instead of 3.4 MB. It loads only when someone opens this tray, so the call itself still starts fast.
+- While you look at another tab, the plain camera picture goes out, because browsers stop drawing in the background.
+- **If phones are too slow:** lower the picture to 540p, then track every second picture and fill in between.
 
 ## 8. Repository
 
@@ -166,17 +167,17 @@ One person filling in TURN is normally enough. If the other person's network blo
 crates/tz-crypto   the protocol: keys, rounds, frames. No network, no clock
 crates/tz-cipher   the browser worker that holds the keys
 crates/tz-web      the page: camera, WebRTC, QR, pop-up, settings, sounds
-crates/tz-fx       3D drawing with WebGL2: splashes, later accessories
+crates/tz-fx       3D drawing with WebGL2: splashes and things to wear
 crates/tz-signal   Cloudflare Worker and room
 crates/tz-wire     what these parts say to each other
-crates/tz-face     face tracking (step 7)
+crates/tz-face     face tracking, in a browser worker of its own
 web/               index.html, tailzap.css, icon, fonts
 xtask/             the build
 vectors/           test values, and a second implementation in Python
 tests/             whole calls in real browsers and between separate networks
 ```
 
-Main crates: `libcrux-ml-kem` 0.0.13 (its core code is formally verified), `x25519-dalek` 3.0, `chacha20poly1305` 0.11, `hkdf` 0.13, `sha2` 0.11, `zeroize` 1.9, `wasm-bindgen`, `web-sys` 0.3 (needs the `web_sys_unstable_apis` flag for frame encryption), `worker` 0.9, `qrcodegen` 1.8, `tract-tflite` 0.23. Built with Rust 1.97.
+Main crates: `libcrux-ml-kem` 0.0.13 (its core code is formally verified), `x25519-dalek` 3.0, `chacha20poly1305` 0.11, `hkdf` 0.13, `sha2` 0.11, `zeroize` 1.9, `wasm-bindgen`, `web-sys` 0.3 (needs the `web_sys_unstable_apis` flag for frame encryption), `worker` 0.9, `qrcodegen` 1.8. Built with Rust 1.97.
 
 ## 9. Build order
 
@@ -188,7 +189,7 @@ Main crates: `libcrux-ml-kem` 0.0.13 (its core code is formally verified), `x255
 | 4 | Rotation and reconnect | A 30-minute call rotates every 2 minutes without a freeze and survives a switch from Wi-Fi to mobile data | Done |
 | 5 | STUN pop-up, TURN fields, test button, relay only | The tick is remembered. A call works with direct connections blocked | Done |
 | 6 | Look, 8 splashes, floating text | Both screens show the same splash. 50 splashes in a row don't freeze the call | Done |
-| 7 | 12 face effects | Items stay in place when the head turns. At least 24 pictures per second on a mid-range phone | Next |
+| 7 | 12 face effects | Items stay in place when the head turns. At least 24 pictures per second on a mid-range phone | Built. Items stay in place. The speed on phones is still to be measured |
 | 8 | Phones, page hardening, README, SECURITY.md, deploy | Works on iPhone Safari and Android Chrome. VP9 battery use is measured against VP8 | Open: phones, first deploy, battery |
 
 Later: file transfer, screen sharing, more effects, saving a short clip if both people agree.
@@ -222,14 +223,17 @@ On one Linux server without a graphics card, 24 December 2026. Chromium 159 with
 | Firefox 162 with Chromium 159, both ways round | Works, VP9, same code, DTLS 1.3 |
 | Browser that skips the decryption | Gets every frame, shows none |
 | Recorded call, recomputed in Python from the protocol text | Same bytes |
-| Size of the page's programs | 280 KB compressed in total |
+| Size of the page's programs | 300 KB compressed. The face tracker adds 1.3 MB, but only when someone wants it |
 
-From the prototype, for step 7:
+Things to wear, on a made-up 3D head whose true position is known:
 
 | Test | Result |
 |---|---|
-| A simple drawing over the camera, switched on and off 10 times mid-call | No freeze, no lost frame |
-| Face models in Rust | Same numbers as Google's engine on a test pattern (largest difference 0.0001) |
-| Face models in WebAssembly, on a server processor | 12 ms to follow a face, 8 ms to find one. 3.4 MB compressed with the models, before trimming |
+| Both networks, compared with Google's own engine | Largest difference below 0.0001 |
+| Head turns by 32°, tilts and moves | Items are 2 to 3 mm from the right place on average, 6 mm at most |
+| Head shakes 1.6 times a second | 4 mm at most |
+| Time to follow a face, in a worker, on this server's processor | 4 ms. Finding one takes 3.5 ms |
+| Work for the page itself, per picture at 720p | About 6 ms, plus drawing on the graphics card |
+| Firefox and Chromium | Both work |
 
 Not tested yet: Safari, real phones, real cameras and faces, and a live address on Cloudflare.

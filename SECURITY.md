@@ -16,6 +16,7 @@ maintainers can read.
 | Someone in between | Both people see the same six digits only if there is nobody |
 | The keys | Live in a worker of their own and are never given to the page, stored or sent |
 | The page | A strict Content Security Policy: nothing from other sites, no inline code |
+| Your face | Things to wear are put on by your own device. Where your face is never leaves it, and nothing is stored |
 
 [docs/PROTOCOL.md](docs/PROTOCOL.md) has every byte of it, and section 8 says what is **not** protected.
 

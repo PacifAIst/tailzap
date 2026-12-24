@@ -7,7 +7,7 @@ use futures_channel::mpsc::{UnboundedReceiver, UnboundedSender, unbounded};
 use tz_wire::keys::Report;
 
 use crate::media::{Media, Picture, Problem};
-use crate::{call, server};
+use crate::{call, server, wear};
 
 pub enum Event {
     /// A button, by its `data-do` name.
@@ -16,6 +16,8 @@ pub enum Event {
     Typed(String),
     /// Another link was opened in this tab.
     Address,
+    /// The person looks at something else.
+    Away,
     /// The person has come back to this tab after this many milliseconds.
     Back(f64),
 
@@ -31,6 +33,8 @@ pub enum Event {
     Server(u32, server::News),
     /// From the call with this number.
     Call(u32, call::News),
+    /// From the things to wear.
+    Closet(wear::News),
     /// Whether the TURN server in the settings works.
     TurnTested(&'static str),
 }

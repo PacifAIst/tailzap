@@ -31,19 +31,23 @@
     <symbol id="i-send" viewBox="0 0 24 24"><path d="M12 19V5M5.500 11.500 12 5l6.500 6.500"/></symbol>
     <symbol id="i-tune" viewBox="0 0 24 24"><path d="M4 7h8M18 7h2M4 17h2M12 17h8"/><circle cx="15" cy="7" r="2.600"/><circle cx="9" cy="17" r="2.600"/></symbol>
     <symbol id="i-splash" viewBox="0 0 24 24"><path d="M10.500 4.500 12.600 9.900 18 12l-5.400 2.100-2.100 5.400-2.100-5.400L3 12l5.400-2.100zM18.500 3v4M16.500 5h4M19 17.500v3M17.500 19h3"/></symbol>
+    <symbol id="i-wear" viewBox="0 0 24 24"><path d="M3 9.500h18M3 9.500v3a4 4 0 0 0 8 0v-.500a1 1 0 0 1 2 0v.500a4 4 0 0 0 8 0v-3"/></symbol>
     <symbol id="i-sound" viewBox="0 0 24 24"><path d="M4 9.500v5h3.500l4.500 4v-13l-4.500 4zM15.500 9.500a3.500 3.500 0 0 1 0 5M18 7a7.500 7.500 0 0 1 0 10"/></symbol>
     <symbol id="i-sound-off" viewBox="0 0 24 24"><path d="M4 9.500v5h3.500l4.500 4v-13l-4.500 4zM16 9.500l5 5M21 9.500l-5 5"/></symbol>
     <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
   </svg>
 
-  <!-- The two people. The own picture moves into the corner when the call starts. -->
+  <!-- The two people. The own picture moves into the corner when the call starts. Firefox would lay a
+       picture-in-picture button over the pictures that takes the taps meant for ours. -->
   <div class="frame">
-    <video id="them" autoplay playsinline></video>
+    <video id="them" autoplay playsinline disablepictureinpicture></video>
     <p id="them-dark" class="dark" hidden>Their camera is off</p>
     <button id="me-box" class="me" type="button" data-do="swap" aria-label="Swap the two pictures">
-      <video id="me" autoplay playsinline muted></video>
+      <video id="me" autoplay playsinline muted disablepictureinpicture></video>
     </button>
 
+    <!-- The camera's own picture, while the other person sees one with a hat. -->
+    <video id="raw" playsinline muted disablepictureinpicture aria-hidden="true" tabindex="-1"></video>
     <canvas id="fx" aria-hidden="true"></canvas>
 
     <section id="call" aria-label="Call">
@@ -69,12 +73,29 @@
         <button type="button" data-do="splash-7" id="splash-7" aria-label="Goodbye"><canvas></canvas></button>
         <button type="button" data-do="hush" id="hush" class="hush" aria-pressed="false" aria-label="Turn splash sounds off"><svg><use href="#i-sound"/></svg> Sounds</button>
       </div>
+      <div id="closet" class="tray" hidden>
+        <button type="button" data-do="wear-0" id="wear-0" aria-pressed="false" aria-label="Top hat"><canvas></canvas></button>
+        <button type="button" data-do="wear-1" id="wear-1" aria-pressed="false" aria-label="Crown"><canvas></canvas></button>
+        <button type="button" data-do="wear-2" id="wear-2" aria-pressed="false" aria-label="Cat ears"><canvas></canvas></button>
+        <button type="button" data-do="wear-3" id="wear-3" aria-pressed="false" aria-label="Devil horns"><canvas></canvas></button>
+        <button type="button" data-do="wear-4" id="wear-4" aria-pressed="false" aria-label="Halo"><canvas></canvas></button>
+        <button type="button" data-do="wear-5" id="wear-5" aria-pressed="false" aria-label="Sunglasses"><canvas></canvas></button>
+        <button type="button" data-do="wear-6" id="wear-6" aria-pressed="false" aria-label="Heart glasses"><canvas></canvas></button>
+        <button type="button" data-do="wear-7" id="wear-7" aria-pressed="false" aria-label="Moustache"><canvas></canvas></button>
+        <button type="button" data-do="wear-8" id="wear-8" aria-pressed="false" aria-label="Whiskers"><canvas></canvas></button>
+        <button type="button" data-do="wear-9" id="wear-9" aria-pressed="false" aria-label="Rosy cheeks"><canvas></canvas></button>
+        <button type="button" data-do="wear-10" id="wear-10" aria-pressed="false" aria-label="Gold chain"><canvas></canvas></button>
+        <button type="button" data-do="wear-11" id="wear-11" aria-pressed="false" aria-label="Bow tie"><canvas></canvas></button>
+        <button type="button" data-do="undress" id="undress" class="hush" hidden>Take everything off</button>
+        <p id="closet-note" role="status"></p>
+      </div>
       <form id="say" class="say" autocomplete="off">
         <input id="say-text" maxlength="300" placeholder="Say something" aria-label="Message" enterkeyhint="send">
         <button class="round zap" type="submit" aria-label="Send"><svg><use href="#i-send"/></svg></button>
       </form>
       <div class="tools">
         <button class="round zap" type="button" data-do="tray" id="splash" aria-expanded="false" aria-controls="tray" aria-label="Splashes"><svg><use href="#i-splash"/></svg></button>
+        <button class="round" type="button" data-do="wear" id="wear" aria-expanded="false" aria-controls="closet" aria-label="Things to wear"><svg><use href="#i-wear"/></svg></button>
         <button class="round" type="button" data-do="mic" id="mic" aria-pressed="false" aria-label="Mute"><svg><use href="#i-mic"/></svg></button>
         <button class="round" type="button" data-do="camera" id="camera" aria-pressed="false" aria-label="Turn camera off"><svg><use href="#i-camera"/></svg></button>
         <button class="round" type="button" data-do="flip" id="flip" aria-label="Use the other camera" hidden><svg><use href="#i-flip"/></svg></button>
@@ -191,6 +212,7 @@
       <dt>Our keys</dt><dd>X25519 with ML-KEM-1024, new every 2 minutes. This is key <span id="key-number">1</span>.</dd>
       <dt>Your browser’s own encryption, underneath</dt><dd id="dtls"></dd>
       <dt>Connection</dt><dd id="route"></dd>
+      <dt>Your picture</dt><dd id="sent"></dd>
     </dl>
     <div class="answers"><button class="big" type="button" data-do="close">Close</button></div>
   </dialog>
@@ -200,6 +222,7 @@
     <p>Picture, sound and messages go straight from your browser to theirs. They are locked twice: once by the browser, and once by tailzap with keys that are made to resist quantum computers too. Those keys change every two minutes.</p>
     <p>The link holds the secret, so send it only to the person you want to see. While you two are connected, nobody else can use it.</p>
     <p>Our server only helps the two browsers find each other. It sees that two devices asked for the same room, and their IP addresses. It keeps no log.</p>
+    <p>Hats and glasses are put on right on your device. Nothing about your face is sent or kept.</p>
     <p>As in any direct call, the other person’s browser learns your IP address. To hide it, use your own TURN server in the connection settings.</p>
     <p><a href="https://github.com/PacifAIst/tailzap" target="_blank" rel="noopener noreferrer">Read the source code</a></p>
     <div class="answers"><button class="big" type="button" data-do="close">Close</button></div>
