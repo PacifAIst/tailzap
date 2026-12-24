@@ -1,15 +1,19 @@
 //! The own picture and sound: camera, microphone, things to wear, backgrounds and voices.
 
+use std::rc::Rc;
+
 use tz_fx::{Backdrop, Item};
 use tz_wire::face::Skill;
 use tz_wire::voice::Voice;
 use wasm_bindgen_futures::spawn_local;
 use web_sys::{HtmlVideoElement, MediaStream};
 
-use super::{App, Stage, own, press};
+use super::{App, DEAF_MS, Stage, own};
 use crate::booth::Booth;
-use crate::call::Own;
-use crate::dom::{Result, by_id, has, is_touch, now, page, set, set_text, show, window};
+use crate::call::{self, Own};
+use crate::dom::{
+    Result, by_id, has, is_touch, now, page, press, set, set_text, show, sleep, style, window,
+};
 use crate::event::Event;
 use crate::media::{self, Picture, Problem};
 use crate::mirror::{self, Mirror};
@@ -95,6 +99,37 @@ impl App {
         }
         press("mic", muted, "i-mic", if muted { "Unmute" } else { "Mute" });
         self.tell_senses();
+    }
+
+    /// The button of the microphone shows how loud this person is. So everybody can see whether the
+    /// microphone works, without asking the other one.
+    pub(super) fn listen_to_myself(&mut self) {
+        let Some(call) = &self.call else { return };
+        self.unheard = Some(now());
+        let (connection, events, number) =
+            (call.connection(), self.events.clone(), self.call_number);
+        let still = Rc::clone(&self.speaking);
+        still.set(number);
+        spawn_local(async move {
+            while still.get() == number {
+                events.send(Event::Own(call::own_loudness(&connection).await));
+                sleep(220).await;
+            }
+        });
+    }
+
+    pub(super) fn has_spoken(&mut self, level: Option<f64>) {
+        let Some(level) = level else { return };
+        style(&by_id("mic"), "--voice", &format!("{level:.2}"));
+        if level > 0.0 || self.muted {
+            self.unheard = (level <= 0.0).then(now);
+            if std::mem::take(&mut self.deaf) {
+                self.note();
+            }
+        } else if self.unheard.is_some_and(|since| now() - since > DEAF_MS) && !self.deaf {
+            self.deaf = true;
+            self.note();
+        }
     }
 
     /// The person has decided about the camera. That holds until they decide again.

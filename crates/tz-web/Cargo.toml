@@ -21,12 +21,12 @@ tz-wire.workspace = true
 wasm-bindgen = "0.2"
 wasm-bindgen-futures = "0.4"
 web-sys = { version = "0.3", features = [
-    "AddEventListenerOptions", "AudioBuffer", "AudioBufferSourceNode", "AudioContext", "AudioContextState", "AudioDestinationNode", "AudioNode", "AudioParam", "AudioScheduledSourceNode", "AudioWorklet", "AudioWorkletNode", "AudioWorkletNodeOptions",
+    "AbortSignal", "AddEventListenerOptions", "AudioBuffer", "AudioBufferSourceNode", "AudioContext", "AudioContextState", "AudioDestinationNode", "AudioNode", "AudioParam", "AudioScheduledSourceNode", "AudioWorklet", "AudioWorkletNode", "AudioWorkletNodeOptions",
     "BaseAudioContext", "BinaryType", "BiquadFilterNode", "BiquadFilterType", "Blob", "BlobPropertyBag", "CanvasRenderingContext2d", "ChannelCountMode", "Clipboard", "ClipboardEvent", "CloseEvent", "ContextAttributes2d", "CssStyleDeclaration", "DataTransfer", "Document", "DomRect", "DomTokenList", "DragEvent", "DynamicsCompressorNode", "Element",
     "Event", "EventTarget", "File", "FileList", "GainNode", "History", "HtmlAnchorElement", "HtmlButtonElement", "HtmlCanvasElement", "HtmlCollection", "HtmlDialogElement", "HtmlElement",
-    "HtmlImageElement", "HtmlInputElement", "HtmlProgressElement", "HtmlVideoElement", "ImageData", "Location", "MediaDeviceInfo", "MediaDeviceKind", "MediaDevices",
+    "Headers", "HtmlImageElement", "HtmlInputElement", "HtmlMediaElement", "HtmlProgressElement", "HtmlVideoElement", "ImageBitmap", "ImageData", "Location", "MediaDeviceInfo", "MediaDeviceKind", "MediaDevices",
     "MediaQueryList", "MediaStream", "MediaStreamAudioDestinationNode", "MediaStreamAudioSourceNode", "MediaStreamConstraints", "MediaStreamTrack", "MessageEvent", "Navigator", "Node", "NodeList", "OscillatorNode", "OscillatorType",
-    "Performance", "PointerEvent", "ResizeObserver", "Response", "RtcBundlePolicy", "RtcConfiguration", "RtcDataChannel", "RtcDataChannelInit", "RtcDataChannelState",
+    "Performance", "PointerEvent", "RequestInit", "ResizeObserver", "Response", "RtcBundlePolicy", "RtcConfiguration", "RtcDataChannel", "RtcDataChannelInit", "RtcDataChannelState",
     "RtcDataChannelType", "RtcIceCandidate", "RtcIceCandidateInit", "RtcIceTransportPolicy", "RtcOfferOptions",
     "RtcPeerConnection", "RtcPeerConnectionIceEvent", "RtcPeerConnectionState", "RtcRtpCapabilities",
     "RtcRtpReceiver", "RtcRtpScriptTransform", "RtcRtpSender", "RtcRtpTransceiver", "RtcRtpTransceiverDirection",

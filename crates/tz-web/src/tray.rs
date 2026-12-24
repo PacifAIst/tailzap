@@ -23,10 +23,16 @@ pub fn toggle(name: &str) -> bool {
     open
 }
 
+/// Whether one of them is open.
+pub fn is_open() -> bool {
+    TRAYS
+        .iter()
+        .any(|(name, _)| !by_id::<Element>(name).has_attribute("hidden"))
+}
+
 /// Closes the open one. Returns whether there was one.
 pub fn close() -> bool {
-    let is_open = |(name, _): &(&str, &str)| !by_id::<Element>(name).has_attribute("hidden");
-    let any = TRAYS.iter().any(is_open);
+    let any = is_open();
     for (name, _) in TRAYS {
         turn(name, false);
     }

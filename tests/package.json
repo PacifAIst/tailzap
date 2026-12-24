@@ -3,7 +3,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test --test-force-exit --test-concurrency=1 room.test.mjs call.test.mjs files.test.mjs voice.test.mjs wear.test.mjs network.test.mjs"
+    "test": "node --test --test-force-exit --test-concurrency=1 room.test.mjs call.test.mjs files.test.mjs voice.test.mjs wear.test.mjs network.test.mjs",
+    "calls": "node --test --test-force-exit --test-concurrency=1 call.test.mjs files.test.mjs voice.test.mjs",
+    "phone": "node --test --test-force-exit app.test.mjs"
   },
   "dependencies": {
     "miniflare": "^5",

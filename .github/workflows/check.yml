@@ -33,6 +33,76 @@ jobs:
       - run: sudo --preserve-env=PATH npm test
         working-directory: tests
 
+  # Browsers differ in ways that only show in a whole call. This is the oldest Chrome that can do it, and one
+  # in between. The newest one is in the job above.
+  older-browsers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        chrome: ["141", "149"]
+    steps:
+      - uses: actions/checkout@v5
+      - run: rustup toolchain install
+      - run: cargo xtask build
+      - run: npm ci
+        working-directory: tests
+      - run: npx --yes @puppeteer/browsers install chrome@${{ matrix.chrome }} --path "$RUNNER_TEMP"
+      - run: CHROMIUM=$(ls "$RUNNER_TEMP"/chrome/*/chrome-linux64/chrome) npm run calls
+        working-directory: tests
+
+  # The Android app on Android 17, in real calls with a browser on the same computer.
+  phone:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      IMAGE: system-images;android-37.2;google_apis;x86_64
+      LAB_FOLDER: /tmp/lab
+    steps:
+      - uses: actions/checkout@v5
+      - run: rustup toolchain install
+      - run: cargo xtask build
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Get Android
+        run: |
+          sudo apt-get update && sudo apt-get install --yes libpulse0
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-36' 'build-tools;36.0.0' platform-tools emulator "$IMAGE" > /dev/null
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          echo "ANDROID_AVD_HOME=$HOME/avd" >> "$GITHUB_ENV"
+          mkdir -p "$HOME/avd"
+      - name: Build an app that trusts this computer
+        run: |
+          android/test/certificate.sh $LAB_FOLDER
+          LAB=$LAB_FOLDER/ca.pem android/build.sh
+      - run: npm ci
+        working-directory: tests
+      - name: Switch on the phone
+        timeout-minutes: 12
+        run: |
+          sudo chmod 666 /dev/kvm
+          echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd -n phone -k "$IMAGE" -d pixel_7
+          nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -gpu swiftshader_indirect -no-snapshot \
+            -no-boot-anim -no-metrics -camera-front emulated -camera-back emulated > $LAB_FOLDER/emulator.log 2>&1 &
+          until [ "$(timeout 8 adb shell getprop sys.boot_completed 2> /dev/null | tr -d '\r')" = 1 ]; do
+            kill -0 $! || { cat $LAB_FOLDER/emulator.log; exit 1; }
+            sleep 3
+          done
+          adb install android/out/tailzap-*.apk
+      # An emulated phone is slow, and other things on it get stuck. So it has a second chance.
+      - run: npm run phone || npm run phone
+        working-directory: tests
+        timeout-minutes: 20
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: phone
+          path: ${{ env.LAB_FOLDER }}/call.png
+          if-no-files-found: ignore
+
   # The Android app, on a real Android 16. Its WebView may be too old for calls, and then the page says so.
   app:
     runs-on: ubuntu-latest

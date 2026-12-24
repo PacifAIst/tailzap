@@ -9,6 +9,7 @@ import android.content.ClipData;
 import android.content.ClipDescription;
 import android.content.ClipboardManager;
 import android.content.Intent;
+import android.content.pm.ActivityInfo;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.content.res.Configuration;
@@ -27,6 +28,7 @@ import android.view.View;
 import android.view.ViewGroup.LayoutParams;
 import android.view.Window;
 import android.view.WindowInsets;
+import android.view.WindowInsetsController;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.PermissionRequest;
@@ -50,6 +52,11 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
 /**
  * The whole app: a window that shows the page of tailzap, and lets it use what a phone has.
@@ -57,6 +64,7 @@ import java.util.Locale;
  * <p>The page believes that it comes from the server that introduces the two people. But every file of
  * it comes from inside the app, and nothing else gets in. Only the handshake goes to the server.
  */
+@SuppressWarnings("deprecation") // Android 10 and 11 only know the old names of some things.
 public final class MainActivity extends Activity {
     /** Where the page lives until someone has chosen a server. Nobody can ever own this address. */
     private static final String NOWHERE = "tailzap.invalid";
@@ -71,6 +79,7 @@ public final class MainActivity extends Activity {
 
     private Site site;
     private Saver saver;
+    private Sound sound;
     private FrameLayout frame;
     private WebView page;
     /** The server whose page is shown. The browser's own threads read it too. */
@@ -81,6 +90,11 @@ public final class MainActivity extends Activity {
     /** The page waits for an answer about the camera, or for files. */
     private PermissionRequest asking;
     private ValueCallback<Uri[]> choosing;
+    /** A film from the chat that fills the screen, and how to go back from it. */
+    private View film;
+    private WebChromeClient.CustomViewCallback filmEnds;
+    /** Whether the person wants to see the call without the bars of the phone. */
+    private boolean full;
     /** Tells the page how high the bars of the phone are. */
     private String bars = "";
     /** Ends the call. The note about the running call has a button for it. */
@@ -118,6 +132,13 @@ public final class MainActivity extends Activity {
             getOnBackInvokedDispatcher().registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, back);
         }
         saver = new Saver(getContentResolver());
+        sound = new Sound(this, new Sound.Listener() {
+            @Override
+            public void changed(int way, int stream) {
+                setVolumeControlStream(stream);
+                tell("dispatchEvent(new CustomEvent('tailzap-sound', { detail: " + way + " }))");
+            }
+        });
         hangUp = end;
         try {
             site = new Site(new Site.Files() {
@@ -144,6 +165,24 @@ public final class MainActivity extends Activity {
             window.getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE
                     | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN);
         }
+    }
+
+    /** Hides the bars of the phone, or shows them again. With `wide`, the phone has to be held sideways. */
+    private void fill(boolean all, boolean wide) {
+        if (Build.VERSION.SDK_INT >= 30) {
+            WindowInsetsController bars = getWindow().getInsetsController();
+            if (bars != null) {
+                bars.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+                if (all) bars.hide(WindowInsets.Type.systemBars());
+                else bars.show(WindowInsets.Type.systemBars());
+            }
+        } else {
+            int hidden = View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY;
+            getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                    | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | (all ? hidden : 0));
+        }
+        setRequestedOrientation(all && wide ? ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                : ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
     }
 
     /** The page goes on behind the bars of the phone, but its buttons stay away from them. */
@@ -194,6 +233,7 @@ public final class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         if (hangUp == end) hangUp = null;
+        if (sound != null) sound.stop();
         frame.removeAllViews();
         if (page != null) page.destroy();
         page = null;
@@ -202,7 +242,6 @@ public final class MainActivity extends Activity {
     }
 
     @Override
-    @SuppressWarnings("deprecation")
     public void onBackPressed() {
         back();
     }
@@ -211,6 +250,10 @@ public final class MainActivity extends Activity {
     private void back() {
         if (page == null) {
             finish();
+            return;
+        }
+        if (film != null) {
+            filmEnds.onCustomViewHidden();
             return;
         }
         String ask = "(dispatchEvent(new Event('tailzap-back')), document.body.dataset.stage)";
@@ -337,11 +380,16 @@ public final class MainActivity extends Activity {
 
     /** Decides what gets into the page, and what the page may open. */
     private final class Guard extends WebViewClient {
-        /** Every file comes from inside the app. Nothing else gets in, not even from the server. */
+        /**
+         * Every file comes from inside the app. Nothing else gets in, not even from the server. There is one
+         * exception: our page may ask for the small picture of a film on YouTube. It treats what comes as a
+         * picture and as nothing else, and the server can't show a page of its own there.
+         */
         @Override
         public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
             Uri address = request.getUrl();
             boolean ours = isOurs(address) && "GET".equals(request.getMethod());
+            if (ours && !request.isForMainFrame() && Site.isFilm(address.getPath())) return null;
             String name = ours ? Site.name(address.getPath()) : null;
             InputStream file = site.open(name);
             if (file == null) {
@@ -354,7 +402,7 @@ public final class MainActivity extends Activity {
 
         @Override
         public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
-            if (isOurs(request.getUrl())) return false;
+            if (isOurs(request.getUrl()) && Site.isPage(request.getUrl().getPath())) return false;
             leaveTo(request.getUrl());
             return true;
         }
@@ -420,6 +468,28 @@ public final class MainActivity extends Activity {
             }
         }
 
+        /** Someone wants to see a film from the chat on the whole screen. */
+        @Override
+        public void onShowCustomView(View view, CustomViewCallback ends) {
+            if (film != null) {
+                ends.onCustomViewHidden();
+                return;
+            }
+            film = view;
+            filmEnds = ends;
+            view.setBackgroundColor(0xff000000);
+            frame.addView(view, LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT);
+            fill(true, false);
+        }
+
+        @Override
+        public void onHideCustomView() {
+            frame.removeView(film);
+            film = null;
+            filmEnds = null;
+            fill(full, false);
+        }
+
         /** Without this, Android shows a grey triangle in place of a picture that is still to come. */
         @Override
         public Bitmap getDefaultVideoPoster() {
@@ -473,16 +543,20 @@ public final class MainActivity extends Activity {
         Intent service = new Intent(this, CallService.class).putExtra(CallService.TOGETHER, now == CALL);
         if (now == NOTHING) {
             getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-            setVolumeControlStream(AudioManager.USE_DEFAULT_STREAM_TYPE);
             stopService(service);
         } else {
             getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-            setVolumeControlStream(AudioManager.STREAM_VOICE_CALL);
             try {
                 startService(service);
             } catch (IllegalStateException tooLate) {
                 // The app is in the background already. Then the call only goes on while it can be seen.
             }
+        }
+        if (now == CALL) {
+            sound.start();
+        } else {
+            sound.stop();
+            setVolumeControlStream(AudioManager.USE_DEFAULT_STREAM_TYPE);
         }
         if (theyCame) call(R.string.they_came);
     }
@@ -572,6 +646,49 @@ public final class MainActivity extends Activity {
             });
         }
 
+        /** What the person has copied. Android tells them that this app has looked. */
+        @JavascriptInterface
+        public String paste() {
+            FutureTask<String> look = new FutureTask<>(new Callable<String>() {
+                @Override
+                public String call() {
+                    ClipData clip = getSystemService(ClipboardManager.class).getPrimaryClip();
+                    if (clip == null || clip.getItemCount() == 0) return "";
+                    CharSequence text = clip.getItemAt(0).coerceToText(MainActivity.this);
+                    return text == null ? "" : text.toString();
+                }
+            });
+            runOnUiThread(look);
+            try {
+                return look.get(2, TimeUnit.SECONDS);
+            } catch (InterruptedException | ExecutionException | TimeoutException failed) {
+                return "";
+            }
+        }
+
+        /** Uses the whole screen for the call, or stops that. */
+        @JavascriptInterface
+        public void full(final boolean on, final boolean wide) {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    full = on;
+                    fill(on, wide);
+                }
+            });
+        }
+
+        /** Lets the other person's voice come out somewhere else. */
+        @JavascriptInterface
+        public void speaker() {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    sound.next();
+                }
+            });
+        }
+
         /** See the numbers at the top. */
         @JavascriptInterface
         public void busy(final int now) {
@@ -607,7 +724,13 @@ public final class MainActivity extends Activity {
         /** Starts to save a file. Returns its number, or -1 if that is not possible. */
         @JavascriptInterface
         public int begin(String name, double size) {
-            return saver.begin(name);
+            return saver.begin(name, false);
+        }
+
+        /** The same for a picture that belongs to the other pictures of the phone. */
+        @JavascriptInterface
+        public int picture(String name) {
+            return saver.begin(name, true);
         }
 
         @JavascriptInterface

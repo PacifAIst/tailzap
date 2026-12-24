@@ -154,6 +154,44 @@ test("pictures are shown, but never opened as a page", async () => {
   await close(a, b);
 });
 
+test("films and sounds can be played in the chat, one at a time", async () => {
+  const a = await open();
+  const { b } = await meet(a, open);
+  const read = (name) => readFileSync(new URL(`media/${name}`, import.meta.url));
+  await give(a, ["song.mp3", read("song.mp3")], ["film.mp4", read("film.mp4")], ["broken.mp4", randomBytes(9_000)]);
+  for (const name of ["song.mp3", "film.mp4", "broken.mp4"]) {
+    await press(b, name, "Get it");
+    await says(b, name, "Here, and checked");
+  }
+  // Both people can play them.
+  for (const page of [a, b]) {
+    const [song, film] = [line(page, "song.mp3").locator("audio"), line(page, "film.mp4").locator("video")];
+    const plays = (player) => player.evaluate((it) => new Promise((done) => it.addEventListener("timeupdate", () => it.currentTime > 0.2 && done(it.duration))));
+    const [long] = await Promise.all([plays(song), song.evaluate((it) => it.play())]);
+    assert.ok(Math.abs(long - 2) < 0.2, `the song takes ${long} seconds`);
+    await Promise.all([plays(film), film.evaluate((it) => it.play())]);
+    assert.equal(await film.evaluate((it) => it.videoWidth), 320);
+    assert.equal(await song.evaluate((it) => it.paused), true, "two at once are only noise");
+    // What can't be played can still be saved.
+    await line(page, "broken.mp4").locator("video").waitFor({ state: "detached" });
+  }
+  assert.equal(digest((await save(b, "film.mp4"))[1]), digest(read("film.mp4")));
+  // After the call too, until the page is left.
+  await line(b, "film.mp4").locator("video").evaluate((it) => ((it.currentTime = 0), it.play()));
+  await b.click("#chat [data-do=chat]").catch(() => {});
+  await a.click("#chat [data-do=chat]");
+  await a.click("#end");
+  await until(b, "over");
+  const film = b.locator("#got-files .file", { hasText: "film.mp4" }).locator("video");
+  assert.equal(await film.evaluate((it) => it.paused), true, "it stops with the call");
+  await film.evaluate((it) => it.play());
+  await flowingFilm(film);
+  await close(a, b);
+});
+
+const flowingFilm = (film) =>
+  film.evaluate((it) => new Promise((done) => it.addEventListener("timeupdate", () => it.currentTime > 0.1 && done())));
+
 test("after the call, files can still be saved until the page is left", async () => {
   const a = await open();
   const { b } = await meet(a, open);
@@ -215,6 +253,10 @@ test("the Android app saves files, shares links and stays awake", async () => {
       shrink: () => (window.told.small = (window.told.small ?? 0) + 1),
       busy: (how) => window.told.calls.push(how),
       begin: (name, size) => ((window.told.files[name] = { size, parts: "", done: false }), 7),
+      picture: (name) => ((window.told.files[name] = { size: 0, parts: "", done: false, picture: true }), 7),
+      full: (...how) => (window.told.full = how),
+      speaker: () => dispatchEvent(new CustomEvent("tailzap-sound", { detail: (window.told.way = ((window.told.way ?? 0) + 1) % 3) })),
+      paste: () => window.clip ?? "",
       write: (id, text) => ((Object.values(window.told.files).at(-1).parts += atob(text)), id === 7),
       end: () => (Object.values(window.told.files).at(-1).done = true),
     };
@@ -238,6 +280,33 @@ test("the Android app saves files, shares links and stays awake", async () => {
   assert.equal(digest(Buffer.from(saved.parts, "latin1")), digest(content));
   assert.match(await b.textContent("#talk"), /Saved in your downloads/);
   assert.deepEqual([...new Set(await b.evaluate(() => window.told.calls))], [0, 1, 2], "first it waits, then it is in a call");
+  // Where the sound comes out. Phones that play the voice like music let nobody choose.
+  await b.click("#chat [data-do=chat]");
+  const way = (detail) => b.evaluate((detail) => dispatchEvent(new CustomEvent("tailzap-sound", { detail })), detail);
+  assert.equal(await b.isVisible("#speaker"), false, "nothing is known yet");
+  await way(3);
+  await b.waitForTimeout(100);
+  assert.equal(await b.isVisible("#speaker"), false);
+  await way(0);
+  await b.waitForSelector("#speaker", { state: "visible" });
+  assert.equal(await b.getAttribute("#speaker", "aria-label"), "Sound: Loudspeaker. Change it");
+  await b.click("#speaker");
+  await b.locator("#words .tells", { hasText: "Speaker at the ear" }).waitFor();
+  assert.equal(await b.getAttribute("#speaker", "aria-label"), "Sound: Speaker at the ear. Change it");
+  await b.click("#speaker");
+  await b.locator("#words .tells", { hasText: "Headset" }).waitFor();
+  // A picture of the call goes to the other pictures of the phone.
+  await b.click("#shot");
+  await b.locator("#words .tells", { hasText: "Picture saved in your gallery" }).waitFor();
+  const shot = await b.evaluate(() => Object.entries(window.told.files).at(-1));
+  assert.match(shot[0], /^tailzap 20.*\.jpg$/);
+  assert.ok(shot[1].picture && shot[1].done && shot[1].parts.startsWith("\xff\xd8\xff"), "it is a JPEG file");
+  // The app hides the bars of the phone.
+  await b.click("#full");
+  await b.waitForFunction(() => window.told.full?.[0] === true);
+  await b.evaluate(() => void dispatchEvent(new Event("tailzap-back")));
+  await b.waitForFunction(() => window.told.full[0] === false);
+  await b.click("#chat-open");
   // The phone buzzes by itself, also when the app is in the background.
   await a.click("#chat [data-do=chat]");
   await a.click("#zap");
@@ -277,7 +346,14 @@ test("the Android app asks for a server first, and for links", async () => {
     window.tailzapApp = {
       server: () => "",
       useServer: (text) => (window.typed.push(text), text.includes(".")),
-      open: (link) => (window.typed.push(link), link.includes("#")),
+      open: (link) => {
+        window.typed.push(link);
+        const [, secret] = link.split("#");
+        // Android shows the same page again, which only tells it about the new address.
+        if (secret) location.hash = secret;
+        return !!secret;
+      },
+      paste: () => window.clip,
       busy: () => {},
     };
   };
@@ -292,11 +368,17 @@ test("the Android app asks for a server first, and for links", async () => {
   await a.waitForFunction(() => document.querySelector("#server-problem").textContent === "");
   await a.click("#server [data-do=paste]");
   await a.fill("#paste-text", "hello");
-  await a.click("[data-do=paste-open]");
-  await a.waitForFunction(() => document.querySelector("#paste-problem").textContent !== "");
-  await a.fill("#paste-text", " https://calls.example.org/#secret ");
-  await a.click("[data-do=paste-open]");
-  assert.deepEqual(await a.evaluate(() => window.typed), ["nothing", "calls.example.org", "hello", "https://calls.example.org/#secret"]);
+  await a.press("#paste-text", "Enter");
+  await a.waitForFunction(() => document.querySelector("#paste-problem").textContent === "This is not a tailzap link.");
+  await a.evaluate(() => (window.clip = ""));
+  await a.click("#paste-clip");
+  await a.waitForFunction(() => document.querySelector("#paste-problem").textContent.startsWith("There is nothing to paste"));
+  const link = "https://calls.example.org/#ASjDjfvJWUHrgL-dOlnJARKElaqftLDx1A2TViwI1rKBuU4";
+  await a.evaluate((link) => (window.clip = ` ${link} `), link);
+  await a.click("#paste-clip");
+  await until(a, "join");
+  assert.equal(await a.isVisible("#paste"), false, "the window is gone, so everybody sees what has happened");
+  assert.deepEqual(await a.evaluate(() => window.typed), ["nothing", "calls.example.org", "hello", link]);
   assert.deepEqual(a.problems, []);
   await close(a);
 });

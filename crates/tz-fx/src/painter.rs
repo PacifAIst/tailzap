@@ -8,8 +8,9 @@ use web_sys::{
 };
 
 use crate::figure::{Figure, Finish, build};
+use crate::light::Lights;
 use crate::math::Pose;
-use crate::scene::Actor;
+use crate::scene::{Actor, Scene};
 
 const CORNERS: &str = r"#version 300 es
 uniform mat4 view, pose;
@@ -94,6 +95,8 @@ pub(crate) struct Painter {
     glow: Option<WebGlUniformLocation>,
     finish: Option<WebGlUniformLocation>,
     figures: Vec<(Figure, Vec<Drawn>)>,
+    /// Only splashes need light.
+    lights: Option<Lights>,
 }
 
 impl Painter {
@@ -125,6 +128,7 @@ impl Painter {
             glow,
             finish,
             figures: Vec::new(),
+            lights: None,
         })
     }
 
@@ -218,6 +222,26 @@ impl Painter {
         gl.disable(Gl::BLEND);
         gl.depth_mask(true);
         gl.bind_vertex_array(None);
+        Ok(())
+    }
+
+    /// Paints figures with their light: first what is behind them, then what is in front.
+    pub(crate) fn paint_scene(
+        &mut self,
+        view: &Pose,
+        far: f32,
+        scene: &Scene,
+    ) -> Result<(), JsValue> {
+        if self.lights.is_none() {
+            self.lights = Some(Lights::new(&self.gl)?);
+        }
+        if let Some(lights) = &self.lights {
+            lights.paint(&self.gl, view, &scene.sparks, true);
+        }
+        self.paint(view, far, &scene.actors)?;
+        if let Some(lights) = &self.lights {
+            lights.paint(&self.gl, view, &scene.sparks, false);
+        }
         Ok(())
     }
 

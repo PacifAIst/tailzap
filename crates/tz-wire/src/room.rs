@@ -8,6 +8,8 @@ pub const FIRST: &str = "first";
 pub const SECOND: &str = "second";
 /// The other person has left the room.
 pub const GONE: &str = "gone";
+/// To both: a third person has opened the link, and was sent away.
+pub const KNOCK: &str = "knock";
 
 /// The page sends this every [`PING_SECONDS`], so that nobody on the way closes a quiet connection.
 pub const PING: &str = "ping";

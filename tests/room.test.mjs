@@ -51,7 +51,8 @@ test("a third person is told that the room is full", async () => {
   a.send(Buffer.from("still here"));
   await settle();
   assert.deepEqual(b.inbox.at(-1), Buffer.from("still here"));
-  assert.deepEqual([a.inbox, c.inbox], [["first"], []], "A and B notice nothing");
+  assert.deepEqual([a.inbox, c.inbox], [["first", "knock"], []], "A and B are told, and C hears nothing");
+  assert.ok(b.inbox.includes("knock"));
 });
 
 test("other rooms hear nothing", async () => {

@@ -20,7 +20,7 @@ pub struct Stage {
     canvas: HtmlCanvasElement,
     painter: Painter,
     playing: Vec<(Splash, f64)>,
-    /// For people who asked their device for less movement: every figure stands still.
+    /// For people who like less movement: every figure stands still.
     calm: bool,
 }
 
@@ -72,18 +72,25 @@ impl Stage {
     pub fn draw(&mut self, now: f64) -> Result<bool, JsValue> {
         self.fit();
         self.painter.clear();
-        let playing = self.playing.clone();
-        for (splash, start) in playing {
-            let t = if self.calm {
-                moment(splash).0
-            } else {
-                seconds(now - start)
-            };
-            self.actors(splash, t, 1.0)?;
-        }
+        // What is over must not stay on the screen, not even as a still picture.
         self.playing
             .retain(|(_, start)| seconds(now - start) < SECONDS);
+        for (splash, start) in self.playing.clone() {
+            if self.calm {
+                self.figures(splash, moment(splash).0, 1.0)?;
+            } else {
+                let aspect = self.painter.aspect();
+                let view = Pose::camera(TALL, DISTANCE, aspect);
+                let picture = scene(splash, seconds(now - start), TALL * aspect);
+                self.painter.paint_scene(&view, DISTANCE, &picture)?;
+            }
+        }
         Ok(!self.playing.is_empty())
+    }
+
+    /// With `calm`, figures appear without moving, for people who like it that way.
+    pub fn set_calm(&mut self, calm: bool) {
+        self.calm = calm;
     }
 
     /// Draws one moment of a splash that says what it is, for its button.
@@ -94,7 +101,7 @@ impl Stage {
     pub fn still(&mut self, splash: Splash, size: u32) -> Result<&HtmlCanvasElement, JsValue> {
         self.square(size);
         let (t, closer) = moment(splash);
-        self.actors(splash, t, closer)?;
+        self.figures(splash, t, closer)?;
         Ok(&self.canvas)
     }
 
@@ -132,12 +139,13 @@ impl Stage {
         self.painter.clear();
     }
 
-    /// `closer` is 1 for the whole scene and more for a part of it, as with a zoom lens.
-    fn actors(&mut self, splash: Splash, t: f32, closer: f32) -> Result<(), JsValue> {
+    /// Only the figures of a splash, without its light. `closer` is 1 for the whole scene and more for a
+    /// part of it, as with a zoom lens.
+    fn figures(&mut self, splash: Splash, t: f32, closer: f32) -> Result<(), JsValue> {
         let aspect = self.painter.aspect();
         let view = Pose::camera(TALL / closer, DISTANCE, aspect);
         self.painter
-            .paint(&view, DISTANCE, &scene(splash, t, TALL * aspect))
+            .paint(&view, DISTANCE, &scene(splash, t, TALL * aspect).actors)
     }
 
     /// As many pixels as the screen can show, but not more than two per unit of length.
@@ -157,14 +165,14 @@ impl Stage {
 /// The moment of a splash that says best what it is, and how close to look at it.
 fn moment(splash: Splash) -> (f32, f32) {
     match splash {
-        Splash::Hearts => (0.3, 2.3),
-        Splash::Clap => (0.43, 1.4),
-        Splash::Fine => (0.8, 1.45),
-        Splash::Star => (0.95, 1.9),
-        Splash::Angry => (0.6, 2.3),
-        Splash::Zap => (0.72, 1.35),
-        Splash::Smile => (1.35, 1.75),
-        Splash::Bye => (0.62, 1.3),
+        Splash::Hearts => (0.3, 2.2),
+        Splash::Clap => (0.4, 1.35),
+        Splash::Fine => (0.78, 1.4),
+        Splash::Star => (0.8, 1.75),
+        Splash::Angry => (0.5, 2.3),
+        Splash::Zap => (0.42, 1.12),
+        Splash::Smile => (1.3, 1.75),
+        Splash::Bye => (0.34, 1.2),
     }
 }
 

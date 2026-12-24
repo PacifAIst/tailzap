@@ -85,6 +85,31 @@ pub fn zap() {
     let _ = call("zap", &[]);
 }
 
+/// Uses the whole screen of the phone, or stops that. With `wide`, it is turned to the side.
+pub fn full(on: bool, wide: bool) {
+    let _ = call("full", &[on.into(), wide.into()]);
+}
+
+/// Where the other person's voice comes out. The app tells with an event called `tailzap-sound`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Way {
+    Loud = 0,
+    Ear = 1,
+    Head = 2,
+    /// Wherever Android wants. Phones that play the voice like music let nobody choose.
+    Free = 3,
+}
+
+/// Lets the voice come out somewhere else.
+pub fn speaker() {
+    let _ = call("speaker", &[]);
+}
+
+/// What is in the clipboard. Pages inside an app can't look into it.
+pub fn paste() -> Option<String> {
+    call("paste", &[]).ok()?.as_string()
+}
+
 /// The person wants to go away from here. A call becomes a small picture, everything else disappears.
 pub fn shrink() {
     let _ = call("shrink", &[]);
@@ -97,11 +122,18 @@ pub fn permissions() {
 
 /// Saves a file in the phone's downloads. Returns whether that worked.
 pub async fn save(name: &str, content: &Blob) -> bool {
-    write(name, content).await.is_ok_and(|done| done)
+    let place = call("begin", &[name.into(), content.size().into()]);
+    write(place, content).await.is_ok_and(|done| done)
 }
 
-async fn write(name: &str, content: &Blob) -> Result<bool> {
-    let file = call("begin", &[name.into(), content.size().into()])?;
+/// Puts a picture where the phone keeps its pictures. Returns whether that worked.
+pub async fn save_picture(name: &str, content: &Blob) -> bool {
+    let place = call("picture", &[name.into()]);
+    write(place, content).await.is_ok_and(|done| done)
+}
+
+async fn write(place: Result<JsValue>, content: &Blob) -> Result<bool> {
+    let file = place?;
     if file.as_f64().is_none_or(|number| number < 0.0) {
         return Ok(false);
     }

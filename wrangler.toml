@@ -10,7 +10,7 @@ command = "cargo xtask build"
 
 [assets]
 directory = "dist"
-run_worker_first = ["/r/*"]
+run_worker_first = ["/r/*", "/film/*"]
 
 [[durable_objects.bindings]]
 name = "ROOM"

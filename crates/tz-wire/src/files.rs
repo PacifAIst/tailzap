@@ -170,11 +170,55 @@ pub fn picture(name: &str) -> Option<&'static str> {
     })
 }
 
+/// Something that a browser can play.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Playable {
+    /// Of this type.
+    Film(&'static str),
+    /// Of this type.
+    Sound(&'static str),
+}
+
+/// Whether a file is a film or a sound that browsers may be able to play, by its name.
+#[must_use]
+pub fn playable(name: &str) -> Option<Playable> {
+    use Playable::{Film, Sound};
+    Some(match ending(name).as_str() {
+        // Films from an iPhone are called MOV, and the same inside.
+        "mp4" | "m4v" | "mov" => Film("video/mp4"),
+        "webm" | "mkv" => Film("video/webm"),
+        "3gp" => Film("video/3gpp"),
+        "mp3" => Sound("audio/mpeg"),
+        "m4a" | "m4b" => Sound("audio/mp4"),
+        "aac" => Sound("audio/aac"),
+        "ogg" | "oga" | "opus" => Sound("audio/ogg"),
+        "wav" => Sound("audio/wav"),
+        "flac" => Sound("audio/flac"),
+        "weba" => Sound("audio/webm"),
+        _ => return None,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use proptest::prelude::*;
 
     use super::*;
+
+    #[test]
+    fn films_and_sounds_are_known_by_their_names() {
+        for (name, kind) in [
+            ("Beach.MP4", Some(Playable::Film("video/mp4"))),
+            ("IMG_0042.MOV", Some(Playable::Film("video/mp4"))),
+            ("song.mp3", Some(Playable::Sound("audio/mpeg"))),
+            ("voice note.opus", Some(Playable::Sound("audio/ogg"))),
+            ("song.mp3.exe", None),
+            ("mp3", None),
+            ("page.html", None),
+        ] {
+            assert_eq!(playable(name), kind, "{name}");
+        }
+    }
 
     #[test]
     fn notes_come_back_as_they_were() {

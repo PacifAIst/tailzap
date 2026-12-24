@@ -13,4 +13,7 @@ tailzap, ready to go online. You need Node.js (nodejs.org) and a free Cloudflare
    starts for the first time.
 5. Press "Start a call" and send the link to someone.
 
+To update an older tailzap: put the new files into the same folder, and run "npx wrangler deploy" again. The
+address stays the same.
+
 Phones only allow the camera on https, so use the address from step 3 for them.

@@ -54,6 +54,21 @@ pub fn make(kind: &str, class: &str, text: &str) -> Result<Element> {
     Ok(element)
 }
 
+/// Shows a button as pressed or not.
+pub fn press(id: &str, pressed: bool, icon: &str, label: &str) {
+    let button: Element = by_id(id);
+    let _ = button.set_attribute("aria-pressed", if pressed { "true" } else { "false" });
+    let _ = button.set_attribute("aria-label", label);
+    if let Ok(Some(picture)) = button.query_selector("use") {
+        let icon = if pressed {
+            format!("#{icon}-off")
+        } else {
+            format!("#{icon}")
+        };
+        let _ = picture.set_attribute("href", &icon);
+    }
+}
+
 /// Changes a number that the style sheet uses, such as `--keyboard`.
 pub fn style(element: &HtmlElement, name: &str, value: &str) {
     let _ = element.style().set_property(name, value);
@@ -133,7 +148,8 @@ impl Drop for Listener {
     }
 }
 
-/// Whether the person has asked their device for less movement.
+/// Whether the person has asked their device for less movement. This is for what moves by itself. For
+/// splashes, there is a button.
 pub fn is_calm() -> bool {
     let query = window().match_media("(prefers-reduced-motion: reduce)");
     query.ok().flatten().is_some_and(|query| query.matches())

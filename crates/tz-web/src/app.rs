@@ -18,8 +18,8 @@ use wasm_bindgen::prelude::Closure;
 use wasm_bindgen::{JsCast, JsValue};
 use wasm_bindgen_futures::spawn_local;
 use web_sys::{
-    Element, File, FileList, HtmlButtonElement, HtmlElement, HtmlInputElement, HtmlVideoElement,
-    ResizeObserver, RtcPeerConnectionState, RtcSdpType, ShareData, WakeLockType,
+    Element, File, FileList, HtmlElement, HtmlInputElement, HtmlVideoElement, ResizeObserver,
+    RtcPeerConnectionState, RtcSdpType, ShareData, WakeLockType,
 };
 
 use crate::booth::Booth;
@@ -34,12 +34,12 @@ use crate::keys::Keys;
 use crate::media::{self, Media, Problem};
 use crate::mirror::Mirror;
 use crate::over::Reason;
-use crate::phone::Busy;
+use crate::phone::{Busy, Way};
 use crate::server::{self, Server};
 use crate::settings::{self, Settings};
 use crate::sound::Speaker;
 use crate::splash::Splashes;
-use crate::{chat, phone, qr, tail, tray, turn, zap};
+use crate::{chat, full, phone, qr, tail, tray, turn, zap};
 
 /// Where the link is kept until the tab is closed, so that reloading the page doesn't lose it.
 const LINK: &str = "tailzap.link";
@@ -64,6 +64,8 @@ const MAX_TRIES: u32 = 8;
 const DOUBLE_TAP_MS: f64 = 330.0;
 /// Phones may cut the connections of a page that was in the background for longer than this.
 const AWAY_MS: f64 = 10_000.0;
+/// A microphone that has given nothing at all for this long doesn't work.
+const DEAF_MS: f64 = 9_000.0;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Stage {
@@ -129,9 +131,14 @@ struct App {
     /// When this side and the other one zapped last.
     zapped: f64,
     struck: f64,
+    /// When the other person took a picture, and when a third person knocked.
+    pictured: f64,
+    knocked: f64,
     speaker: Option<Speaker>,
     /// Splashes and zaps make no sound.
     quiet: bool,
+    /// The person has just asked for another way out for the sound.
+    turning: bool,
     files: Files,
     unread: u32,
 
@@ -158,6 +165,12 @@ struct App {
     asleep: u32,
     /// Whether anybody still wants to know how loud the other person is.
     listening: Rc<Cell<bool>>,
+    /// In which call this person's own loudness is measured.
+    speaking: Rc<Cell<u32>>,
+    /// Since when this person can speak, until the microphone has given the first sound.
+    unheard: Option<f64>,
+    /// The microphone gives nothing.
+    deaf: bool,
 }
 
 /// Runs the page until it is closed.
@@ -251,6 +264,12 @@ fn listen(events: &Events) {
     })
     .forever();
     let send = events.clone();
+    Listener::new(&by_id("paste-form"), "submit", move |event| {
+        event.unchecked_into::<web_sys::Event>().prevent_default();
+        send.send(Event::Do("paste-open".to_owned()));
+    })
+    .forever();
+    let send = events.clone();
     Listener::new(&by_id("server-form"), "submit", move |event| {
         event.unchecked_into::<web_sys::Event>().prevent_default();
         send.send(Event::Do("server-use".to_owned()));
@@ -259,7 +278,12 @@ fn listen(events: &Events) {
     // Tap twice on the picture for hearts, once to close what is open.
     let (send, last) = (events.clone(), Cell::new(f64::MIN));
     Listener::new(&by_id("them"), "pointerup", move |_| {
-        tray::close();
+        // On the whole screen, a tap shows the buttons, and the next one hides them again.
+        if full::is_idle() {
+            full::wake();
+        } else if !tray::close() && is_touch() {
+            full::rest();
+        }
         if chat::is_open() && is_touch() {
             send.send(Event::Do("chat".to_owned()));
         }
@@ -275,10 +299,22 @@ fn listen(events: &Events) {
     })
     .forever();
     let send = events.clone();
+    Listener::new(&window(), "tailzap-sound", move |event| {
+        let way = js_sys::Reflect::get(&event, &"detail".into());
+        send.send(Event::Way(match way.ok().and_then(|way| way.as_f64()) {
+            Some(0.0) => Way::Loud,
+            Some(1.0) => Way::Ear,
+            Some(2.0) => Way::Head,
+            _ => Way::Free,
+        }));
+    })
+    .forever();
+    let send = events.clone();
     Listener::new(&window(), "hashchange", move |_| send.send(Event::Address)).forever();
     listen_for_files(events);
     follow_the_keyboard();
     fit_the_pictures();
+    full::start();
 
     let (send, left) = (events.clone(), Cell::new(0.0));
     Listener::new(&document(), "visibilitychange", move |_| {
@@ -348,27 +384,33 @@ fn listen_for_files(events: &Events) {
 
 /// Pictures fill their place. But a vertical one on a wide screen would only show a nose, so it's shown
 /// as a whole.
-fn fit_the_pictures() {
-    let fit = |video: &HtmlVideoElement| {
-        let shape = f64::from(video.video_height()) / f64::from(video.video_width().max(1));
-        let place = f64::from(video.client_height()) / f64::from(video.client_width().max(1));
-        // The part of its height that would remain.
-        let whole = place < 0.6 * shape;
-        let _ = video.set_attribute("data-fit", if whole { "whole" } else { "full" });
-    };
-    let videos = ["them", "me"].map(by_id::<HtmlVideoElement>);
-    let both = videos.clone();
-    let look = Closure::<dyn Fn()>::new(move || both.iter().for_each(fit));
-    if let Ok(observer) = ResizeObserver::new(look.as_ref().unchecked_ref()) {
-        for video in &videos {
-            observer.observe(video);
-        }
+fn fit(video: &HtmlVideoElement) {
+    let shape = f64::from(video.video_height()) / f64::from(video.video_width().max(1));
+    let place = f64::from(video.client_height()) / f64::from(video.client_width().max(1));
+    // The part of its height that would remain. On the whole screen, people want to see more of it.
+    let enough = if full::is_on() { 0.75 } else { 0.6 };
+    let whole = place < enough * shape;
+    let _ = video.set_attribute("data-fit", if whole { "whole" } else { "full" });
+}
+
+fn look_at_the_pictures() {
+    for name in ["them", "me"] {
+        fit(&by_id(name));
     }
-    look.forget();
-    for video in videos {
+}
+
+/// Looks again whenever a picture or its place gets another shape.
+fn fit_the_pictures() {
+    let look = Closure::<dyn Fn()>::new(look_at_the_pictures);
+    let observer = ResizeObserver::new(look.as_ref().unchecked_ref());
+    for video in ["them", "me"].map(by_id::<HtmlVideoElement>) {
+        if let Ok(observer) = &observer {
+            observer.observe(&video);
+        }
         let this = video.clone();
         Listener::new(&video, "resize", move |_| fit(&this)).forever();
     }
+    look.forget();
 }
 
 /// On iPhones, the keyboard covers the page instead of making it smaller.
@@ -423,8 +465,11 @@ impl App {
             surprised: f64::MIN,
             zapped: f64::MIN,
             struck: f64::MIN,
+            pictured: f64::MIN,
+            knocked: f64::MIN,
             speaker: None,
             quiet: settings::is_quiet(),
+            turning: false,
             files: Files::default(),
             unread: 0,
             start_dark: settings::is_dark(),
@@ -440,6 +485,9 @@ impl App {
             opening: false,
             asleep: 0,
             listening: Rc::default(),
+            speaking: Rc::default(),
+            unheard: None,
+            deaf: false,
         }
     }
 
@@ -448,6 +496,7 @@ impl App {
             Event::Do(name) => self.act(&name).await,
             Event::Typed(text) => self.type_text(text.trim()),
             Event::Address => self.arrive(),
+            Event::Pasted(text) => has_pasted(text.as_deref()),
             Event::Away => self.show_plain(true).await,
             Event::Back(away) => {
                 self.show_plain(false).await;
@@ -475,6 +524,9 @@ impl App {
             Event::Loud(level) => {
                 style(&by_id("them-dark"), "--loud", &format!("{level:.2}"));
             }
+            Event::Own(level) => self.has_spoken(level),
+            Event::Way(way) => self.show_way(way),
+            Event::Film(film) => self.has_film(&film),
             Event::TurnTested(result) => {
                 set_text("test-result", result);
             }
@@ -509,6 +561,8 @@ impl App {
             let _ = history.replace_state_with_url(&JsValue::NULL, "", Some(&clean));
         }
         self.leave();
+        // The page behind a window has changed, so nobody would notice.
+        close_dialogs();
         match LinkSecret::from_fragment(fragment) {
             Ok(secret) => {
                 self.keep_link(Link {
@@ -619,6 +673,14 @@ impl App {
             "close" => {
                 close_dialogs();
             }
+            "full" => {
+                let on = !full::is_on();
+                if on {
+                    self.open_chat(false);
+                }
+                full::turn(on);
+                look_at_the_pictures();
+            }
             "back" => self.back(),
             "reload" => {
                 let _ = window().location().reload();
@@ -659,11 +721,13 @@ impl App {
                 by_id::<HtmlInputElement>("paste-text").set_value("");
                 open_dialog("paste");
             }
+            "paste-clip" => {
+                let events = self.events.clone();
+                spawn_local(async move { events.send(Event::Pasted(clipboard().await)) });
+            }
             "paste-open" => {
-                let link = by_id::<HtmlInputElement>("paste-text").value();
-                if !phone::open(link.trim()) {
-                    set_text("paste-problem", "This is not a tailzap link.");
-                }
+                let text = by_id::<HtmlInputElement>("paste-text").value();
+                open_link(&text);
             }
             "permissions" => phone::permissions(),
             "server" => {
@@ -699,6 +763,9 @@ impl App {
         let asked_for_server = place.as_deref() == Some("server") && !phone::server().is_empty();
         if close_dialogs() || tray::close() {
             return;
+        }
+        if full::is_on() {
+            return full::turn(false);
         }
         if chat::is_open() {
             self.open_chat(false);
@@ -857,6 +924,7 @@ impl App {
                 set_text("status", self.waiting());
             }
             News::Gone => {}
+            News::Knock => self.has_knocked(),
             News::Message(message) => self.keys.order(&Order::FromServer(message)),
             News::Closed(code) => {
                 self.server = None;
@@ -1014,6 +1082,8 @@ impl App {
         play(&by_id("them"));
         phone::busy(Busy::Call);
         self.show_quiet();
+        talk::show_calm();
+        self.listen_to_myself();
         if self.speaker.is_none() {
             self.speaker = Speaker::new().ok();
         }
@@ -1135,6 +1205,14 @@ impl App {
             "Looking for a new way"
         } else if !self.trouble.is_empty() {
             self.trouble
+        } else if self
+            .media
+            .as_ref()
+            .is_some_and(|media| media.sound.is_none())
+        {
+            "There is no microphone here, so they can’t hear you"
+        } else if self.deaf && !self.muted {
+            "Your microphone is silent. Is it switched on?"
         } else if !self.audible {
             "They are muted"
         } else {
@@ -1223,6 +1301,9 @@ impl App {
         self.failed = false;
         (self.audible, self.visible) = (true, true);
         self.listening.set(false);
+        self.speaking.set(0);
+        (self.unheard, self.deaf) = (None, false);
+        full::turn(false);
         set_text("lock-word", "Locked");
         self.key_since = None;
         self.network = None;
@@ -1291,26 +1372,80 @@ fn own(media: Option<&Media>, hides: bool) -> Own<'_> {
     }
 }
 
+/// Opens a link that the person has pasted, if it is one of ours. The page notices by itself.
+fn open_link(text: &str) {
+    let text = text.trim();
+    let opened = if phone::is_app() {
+        phone::open(text)
+    } else {
+        text.split_whitespace().any(follow)
+    };
+    let problem = if opened {
+        ""
+    } else {
+        "This is not a tailzap link."
+    };
+    set_text("paste-problem", problem);
+}
+
+/// The person has pressed "Paste the link".
+fn has_pasted(text: Option<&str>) {
+    match text.map(str::trim) {
+        Some(text) if !text.is_empty() => {
+            by_id::<HtmlInputElement>("paste-text").set_value(text);
+            open_link(text);
+        }
+        Some(_) => set_text(
+            "paste-problem",
+            "There is nothing to paste. Copy the link first.",
+        ),
+        None => {
+            set_text(
+                "paste-problem",
+                "Your browser doesn’t let tailzap paste. Please do it yourself, in the line above.",
+            );
+            let _ = by_id::<HtmlElement>("paste-text").focus();
+        }
+    }
+}
+
+/// In a browser: goes to the address of a call. It may be on another server.
+fn follow(word: &str) -> bool {
+    let Ok(address) = web_sys::Url::new(word) else {
+        return false;
+    };
+    let secret = address.hash();
+    let secret = secret.trim_start_matches('#');
+    let place = window().location();
+    let is_web = matches!(address.protocol().as_str(), "https:" | "http:");
+    // A newer or a damaged link is ours too, and the page explains what is wrong with it.
+    if !is_web || secret.is_empty() || LinkSecret::from_fragment(secret).is_err() {
+        return false;
+    }
+    if place.origin().is_ok_and(|ours| ours == address.origin()) {
+        place.set_hash(secret).is_ok()
+    } else {
+        place.set_href(word).is_ok()
+    }
+}
+
+/// What is in the clipboard. Nothing if the browser or the person doesn't want that.
+async fn clipboard() -> Option<String> {
+    if phone::is_app() {
+        return phone::paste();
+    }
+    let clipboard = window().navigator().clipboard();
+    if !has(&clipboard, "readText") {
+        return None;
+    }
+    wait(clipboard.read_text()).await.ok()?.as_string()
+}
+
 /// Puts text into the clipboard. Returns whether that worked.
 async fn copy(text: &str) -> bool {
     phone::copy(text) || {
         let copied = window().navigator().clipboard().write_text(text);
         wait(copied).await.is_ok()
-    }
-}
-
-/// Shows a button as pressed or not.
-fn press(id: &str, pressed: bool, icon: &str, label: &str) {
-    let button: HtmlButtonElement = by_id(id);
-    let _ = button.set_attribute("aria-pressed", if pressed { "true" } else { "false" });
-    let _ = button.set_attribute("aria-label", label);
-    if let Ok(Some(picture)) = button.query_selector("use") {
-        let icon = if pressed {
-            format!("#{icon}-off")
-        } else {
-            format!("#{icon}")
-        };
-        let _ = picture.set_attribute("href", &icon);
     }
 }
 

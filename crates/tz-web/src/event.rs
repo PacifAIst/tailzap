@@ -8,7 +8,9 @@ use tz_wire::keys::Report;
 use web_sys::File;
 
 use crate::booth::Booth;
+use crate::film::Film;
 use crate::media::{Media, Picture, Problem};
+use crate::phone::Way;
 use crate::{call, mirror, server};
 
 pub enum Event {
@@ -18,6 +20,8 @@ pub enum Event {
     Typed(String),
     /// Another link was opened in this tab.
     Address,
+    /// What was in the clipboard, if the browser lets us see it.
+    Pasted(Option<String>),
     /// The person looks at something else.
     Away,
     /// The person has come back to this tab after this many milliseconds.
@@ -45,6 +49,12 @@ pub enum Event {
     Read(u32, u64, Option<Vec<u8>>),
     /// How loud the other person is, from 0 to 1.
     Loud(f64),
+    /// How loud this person is, from 0 to 1. Nothing if the browser doesn't tell.
+    Own(Option<f64>),
+    /// Only in our app: where the other person's voice comes out now.
+    Way(Way),
+    /// The picture of a film that this person has sent a link to.
+    Film(Film),
     /// Whether the TURN server in the settings works.
     TurnTested(&'static str),
 }

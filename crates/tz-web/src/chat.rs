@@ -5,10 +5,15 @@
 use std::cell::RefCell;
 use std::collections::HashMap;
 
-use tz_wire::files::{can_run, picture};
+use js_sys::{Array, Uint8Array};
+use tz_wire::files::{Playable, can_run, picture, playable};
+use tz_wire::tube;
 use wasm_bindgen::JsCast;
 use wasm_bindgen_futures::spawn_local;
-use web_sys::{Blob, Element, HtmlElement, HtmlInputElement, HtmlProgressElement, Url};
+use web_sys::{
+    Blob, BlobPropertyBag, Element, HtmlElement, HtmlInputElement, HtmlMediaElement,
+    HtmlProgressElement, Url,
+};
 
 use crate::dom::{
     Listener, Result, by_id, document, is_touch, make, page, set, set_text, show, sleep,
@@ -47,6 +52,11 @@ pub enum State<'a> {
 thread_local! {
     /// The files that have arrived, by their number.
     static HERE: RefCell<HashMap<u32, Blob>> = RefCell::default();
+    /// The addresses of films and sounds. They are needed for as long as someone can play them.
+    static PLAYERS: RefCell<Vec<String>> = RefCell::default();
+    /// The line after the last emoji was put into it, and where that one ends. Several versions of
+    /// Chromium forget the cursor of a line that nobody is writing in.
+    static PUT: RefCell<Option<(String, u32)>> = const { RefCell::new(None) };
 }
 
 pub fn is_open() -> bool {
@@ -86,6 +96,7 @@ pub fn clear() {
     unread(0);
     by_id::<HtmlInputElement>("say-text").set_value("");
     by_id::<Element>("words").set_inner_html("");
+    stop_players(None);
     let (talk, got): (Element, Element) = (by_id("talk"), by_id("got-files"));
     if let Ok(files) = talk.query_selector_all("[data-here]") {
         for at in 0..files.length() {
@@ -108,6 +119,9 @@ pub fn clear() {
 pub fn forget_files() {
     HERE.with_borrow_mut(HashMap::clear);
     by_id::<Element>("got-files").set_inner_html("");
+    for address in PLAYERS.take() {
+        let _ = Url::revoke_object_url(&address);
+    }
     show("got", false);
 }
 
@@ -119,6 +133,9 @@ pub fn say(text: &str, mine: bool) {
             item.class_list().add_1("large")?;
         }
         with_links(&item, text)?;
+        if let Some(film) = tube::film(text) {
+            item.set_attribute("data-film", film)?;
+        }
         Ok(item)
     };
     if let Ok(item) = write() {
@@ -126,6 +143,64 @@ pub fn say(text: &str, mine: bool) {
     }
     if !is_open()
         && let Ok(item) = write()
+    {
+        float(item);
+    }
+}
+
+/// Puts the picture and the title of a film below the message that links to it.
+pub fn film(name: &str, title: &str, picture: &[u8], mine: bool) {
+    let parts = Array::of1(&Uint8Array::from(picture));
+    let kind = BlobPropertyBag::new();
+    kind.set_type("image/jpeg");
+    let Ok(picture) = Blob::new_with_u8_array_sequence_and_options(&parts, &kind) else {
+        return;
+    };
+    let side = if mine { ".mine" } else { ":not(.mine)" };
+    for list in ["talk", "words"] {
+        // Only where someone has really sent this link, and only once.
+        let place = format!("#{list} li{side}[data-film=\"{name}\"]:not(.has-film)");
+        let messages = document().query_selector_all(&place);
+        let last = messages
+            .ok()
+            .and_then(|all| all.item(all.length().checked_sub(1)?));
+        if let Some(message) = last {
+            let _ = add_film(&message.unchecked_into(), name, title, &picture);
+        }
+    }
+    to_the_end();
+}
+
+fn add_film(message: &Element, name: &str, title: &str, picture: &Blob) -> Result {
+    let card = make("a", "film", "")?;
+    // Always this address, whatever the other person says.
+    card.set_attribute("href", &format!("https://www.youtube.com/watch?v={name}"))?;
+    card.set_attribute("target", "_blank")?;
+    card.set_attribute("rel", "noopener noreferrer")?;
+    card.set_inner_html(
+        "<img alt=\"\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M4 1.5v21L22 12z\"/></svg>\
+         <strong></strong><small>youtube.com</small>",
+    );
+    if let Some(words) = card.query_selector("strong")? {
+        words.set_text_content(Some(title));
+    }
+    let image = card.query_selector("img")?.ok_or("no picture")?;
+    let address = Url::create_object_url_with_blob(picture)?;
+    image.set_attribute("src", &address)?;
+    Listener::new(&image, "load", move |_| {
+        drop(Url::revoke_object_url(&address));
+        to_the_end();
+    })
+    .forever();
+    message.append_child(&card)?;
+    message.class_list().add_1("has-film")
+}
+
+/// Something that happened, and that the person should notice also when the chat is closed.
+pub fn announce(text: &str) {
+    tell(text);
+    if !is_open()
+        && let Ok(item) = make("li", "tells", text)
     {
         float(item);
     }
@@ -208,6 +283,9 @@ fn is_emoji(text: &str) -> bool {
 pub fn emoji(open: bool) {
     let box_: Element = by_id("emoji");
     if open && box_.child_element_count() == 0 {
+        // From then on, the cursor is wherever the person has put it.
+        let line: Element = by_id("say-text");
+        Listener::new(&line, "focus", |_| drop(PUT.take())).forever();
         for one in EMOJI.split_whitespace() {
             if let Ok(button) = make("button", "", one) {
                 let _ = button.set_attribute("type", "button");
@@ -232,12 +310,21 @@ pub fn emoji_is_open() -> bool {
 /// Puts an emoji where the cursor is.
 pub fn put(one: &str) {
     let field: HtmlInputElement = by_id("say-text");
-    let end = u32::try_from(field.value().encode_utf16().count()).unwrap_or_default();
-    let from = field.selection_start().ok().flatten().unwrap_or(end);
-    let to = field.selection_end().ok().flatten().unwrap_or(end);
+    let text = field.value();
+    let end = u32::try_from(text.encode_utf16().count()).unwrap_or_default();
+    let last = PUT.take().filter(|(line, _)| *line == text);
+    let (from, to) = last.map_or_else(
+        || {
+            let [from, to] = [field.selection_start(), field.selection_end()];
+            let place = |at: Result<Option<u32>>| at.ok().flatten().unwrap_or(end);
+            (place(from), place(to))
+        },
+        |(_, after)| (after, after),
+    );
     let _ = field.set_range_text_with_start_and_end(one, from, to);
     let after = from + u32::try_from(one.encode_utf16().count()).unwrap_or_default();
     let _ = field.set_selection_range(after, after);
+    PUT.set(Some((field.value(), after)));
 }
 
 // ---- Files ----------------------------------------------------------------------------------
@@ -336,30 +423,64 @@ fn draw_state(item: &Element, id: u32, state: &State) -> Result {
     Ok(())
 }
 
-/// Shows what a picture looks like. Only the kinds that can't contain programs.
-pub fn file_picture(id: u32, name: &str, content: &Blob) {
+/// Shows what is in a picture, a film or a sound. Only the kinds that can't contain programs.
+pub fn file_content(id: u32, name: &str, content: &Blob) {
     let show = || -> Result {
-        let kind = picture(name).ok_or("not a picture")?;
         let item = document()
             .get_element_by_id(&file_id(id))
             .ok_or("no such file")?;
+        let (tag, kind) = if let Some(kind) = picture(name) {
+            ("img", kind)
+        } else {
+            match playable(name).ok_or("nothing to see or hear")? {
+                Playable::Film(kind) => ("video", kind),
+                Playable::Sound(kind) => ("audio", kind),
+            }
+        };
         let all = content.slice_with_f64_and_f64_and_content_type(0.0, content.size(), kind)?;
-        let image = make("img", "", "")?;
-        image.set_attribute("alt", "")?;
         let address = Url::create_object_url_with_blob(&all)?;
-        image.set_attribute("src", &address)?;
-        // The picture is in the page now, so nobody needs the address any more.
-        Listener::new(&image, "load", move |_| {
-            drop(Url::revoke_object_url(&address));
-        })
-        .forever();
-        // Something that only pretends to be a picture.
-        let broken = image.clone();
-        Listener::new(&image, "error", move |_| broken.remove()).forever();
-        item.insert_before(&image, item.first_child().as_ref())
+        let element = make(tag, "", "")?;
+        if tag == "img" {
+            element.set_attribute("alt", "")?;
+            let address = address.clone();
+            // The picture is in the page now, so nobody needs the address any more.
+            Listener::new(&element, "load", move |_| {
+                drop(Url::revoke_object_url(&address));
+            })
+            .forever();
+        } else {
+            element.set_attribute("controls", "")?;
+            element.set_attribute("playsinline", "")?;
+            element.set_attribute("preload", "metadata")?;
+            element.set_attribute("aria-label", name)?;
+            // Two at once are only noise.
+            let this: HtmlMediaElement = element.clone().unchecked_into();
+            Listener::new(&element, "play", move |_| stop_players(Some(&this))).forever();
+            PLAYERS.with_borrow_mut(|players| players.push(address.clone()));
+        }
+        element.set_attribute("src", &address)?;
+        // Something that only pretends to be a picture, or that this browser can't play.
+        let broken = element.clone();
+        Listener::new(&element, "error", move |_| broken.remove()).forever();
+        item.insert_before(&element, item.first_child().as_ref())
             .map(drop)
     };
     let _ = show();
+}
+
+/// Stops all films and sounds from files, except one.
+fn stop_players(but: Option<&HtmlMediaElement>) {
+    let Ok(players) = document().query_selector_all(".file :is(video, audio)") else {
+        return;
+    };
+    for at in 0..players.length() {
+        let player = players
+            .item(at)
+            .map(JsCast::unchecked_into::<HtmlMediaElement>);
+        if let Some(player) = player.filter(|player| Some(player) != but) {
+            let _ = player.pause();
+        }
+    }
 }
 
 /// The name and the content of a file that has arrived.

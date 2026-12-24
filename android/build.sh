@@ -5,7 +5,7 @@
 #
 #   cargo xtask web
 #   android/build.sh
-#       android/out/tailzap-0.1.0.apk
+#       android/out/tailzap-0.2.0.apk
 #
 # Needs ANDROID_HOME (with a build-tools and platforms;android-36) and a JDK, 17 or newer.
 #
@@ -20,6 +20,9 @@
 # an update that has the same key as the app before. So for everybody else, use your own and keep it safe:
 #
 #   KEYSTORE=tailzap.jks KEY_ALIAS=tailzap STORE_PASS=... android/build.sh
+#
+# Only for our own tests: LAB=/path/to/certificate.pem makes an app that trusts the server with that
+# certificate, and that lets a computer look inside. Never give such an app to anybody.
 #
 set -eu
 cd "$(dirname "$0")"
@@ -79,6 +82,13 @@ if [ -n "$SERVER" ]; then
                 <data android:scheme="https" android:host="'"${SERVER%%:*}"'" android:path="/" />\
             </intent-filter>'
     sed -i.old "s|<!-- LINKS:.*-->|$LINKS|" $W/AndroidManifest.xml && rm $W/AndroidManifest.xml.old
+fi
+
+if [ -n "${LAB:-}" ]; then
+    mkdir -p $W/res/raw $W/res/xml
+    cp "$LAB" $W/res/raw/lab.pem
+    echo '<network-security-config><debug-overrides><trust-anchors><certificates src="@raw/lab" /></trust-anchors></debug-overrides></network-security-config>' > $W/res/xml/lab.xml
+    sed -i.old 's|<application|<application android:debuggable="true" android:networkSecurityConfig="@xml/lab"|' $W/AndroidManifest.xml && rm $W/AndroidManifest.xml.old
 fi
 
 # Resources.

@@ -12,7 +12,10 @@ import java.io.IOException;
 import java.io.OutputStream;
 import java.util.Locale;
 
-/** Puts files that have arrived into the folder "Download/tailzap". Needs no permission for that. */
+/**
+ * Puts files that have arrived into the folder "Download/tailzap", and pictures of a call into
+ * "Pictures/tailzap". Needs no permission for that.
+ */
 final class Saver {
     private final ContentResolver files;
     private int number;
@@ -24,16 +27,18 @@ final class Saver {
     }
 
     /** Starts a file. Returns its number, or -1 if there is no place for it. */
-    synchronized int begin(String name) {
+    synchronized int begin(String name, boolean picture) {
         giveUp();
         ContentValues about = new ContentValues();
         about.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
         about.put(MediaStore.MediaColumns.MIME_TYPE, kind(name));
-        about.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/tailzap");
+        String folder = picture ? Environment.DIRECTORY_PICTURES : Environment.DIRECTORY_DOWNLOADS;
+        about.put(MediaStore.MediaColumns.RELATIVE_PATH, folder + "/tailzap");
         // Nobody else sees it before it is complete.
         about.put(MediaStore.MediaColumns.IS_PENDING, 1);
         try {
-            place = files.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, about);
+            place = files.insert(picture ? MediaStore.Images.Media.EXTERNAL_CONTENT_URI
+                    : MediaStore.Downloads.EXTERNAL_CONTENT_URI, about);
             way = place == null ? null : files.openOutputStream(place);
         } catch (IOException | RuntimeException refused) {
             way = null;

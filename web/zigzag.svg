@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="200" height="300" viewBox="0 0 200 300">
+  <defs>
+    <g id="t" transform="scale(.17) translate(-256 -290)" fill="none" stroke-linejoin="round">
+      <path d="M330 540C330 465 118 470 128 356c9-98 214-64 214-178" stroke="#3a4bff" stroke-width="84" stroke-linecap="round"/>
+      <path d="M318 214 236 128l72-8-44-88 158 118-72 8 58 66Z" fill="#4c5cff" stroke="#4c5cff" stroke-width="14"/>
+    </g>
+  </defs>
+  <use href="#t" transform="translate(50 97) rotate(-24)"/>
+  <use href="#t" transform="translate(150 53) rotate(24)"/>
+  <use href="#t" transform="translate(100 247) rotate(-24)"/>
+  <use href="#t" transform="translate(0 203) rotate(24)"/>
+  <use href="#t" transform="translate(200 203) rotate(24)"/>
+</svg>

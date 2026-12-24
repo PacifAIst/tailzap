@@ -40,6 +40,14 @@
     <symbol id="i-file" viewBox="0 0 24 24"><path d="M13.5 3H7.5a2.5 2.5 0 0 0-2.5 2.5v13A2.5 2.5 0 0 0 7.5 21h9a2.5 2.5 0 0 0 2.5-2.5V8.5zM13.5 3v5.5H19"/></symbol>
     <symbol id="i-sound" viewBox="0 0 24 24"><path d="M4 9.5v5h3.5l4.5 4v-13l-4.5 4zM15.5 9.5a3.5 3.5 0 0 1 0 5M18 7a7.5 7.5 0 0 1 0 10"/></symbol>
     <symbol id="i-sound-off" viewBox="0 0 24 24"><path d="M4 9.5v5h3.5l4.5 4v-13l-4.5 4zM16 9.5l5 5M21 9.5l-5 5"/></symbol>
+    <symbol id="i-moves" viewBox="0 0 24 24"><path d="M3 8h7M5 12h4.5M3 16h7"/><circle cx="16.5" cy="12" r="4.5"/></symbol>
+    <symbol id="i-moves-off" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.5"/><path d="M4 3l16 18"/></symbol>
+    <symbol id="i-shot" viewBox="0 0 24 24"><path d="M4.5 7.5h3l1.6-2.6h5.8l1.6 2.6h3A1.5 1.5 0 0 1 21 9v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18V9a1.5 1.5 0 0 1 1.5-1.5z"/><circle cx="12" cy="13.2" r="3.4"/></symbol>
+    <symbol id="i-full" viewBox="0 0 24 24"><path d="M9 4H6a2 2 0 0 0-2 2v3M15 4h3a2 2 0 0 1 2 2v3M9 20H6a2 2 0 0 1-2-2v-3M15 20h3a2 2 0 0 0 2-2v-3"/></symbol>
+    <symbol id="i-full-off" viewBox="0 0 24 24"><path d="M4 9h3a2 2 0 0 0 2-2V4M20 9h-3a2 2 0 0 1-2-2V4M4 15h3a2 2 0 0 1 2 2v3M20 15h-3a2 2 0 0 0-2 2v3"/></symbol>
+    <symbol id="i-paste" viewBox="0 0 24 24"><path d="M9 4.5H6.5A1.5 1.5 0 0 0 5 6v13a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 19V6a1.5 1.5 0 0 0-1.5-1.5H15"/><rect x="9" y="3" width="6" height="3.6" rx="1.2"/><path d="M12 10.5v6M9.3 14l2.7 2.7 2.7-2.7"/></symbol>
+    <symbol id="i-ear" viewBox="0 0 24 24"><rect x="7" y="2.8" width="10" height="18.4" rx="2.6"/><path d="M10.8 6h2.4"/></symbol>
+    <symbol id="i-head" viewBox="0 0 24 24"><path d="M4.8 15v-2.3a7.2 7.2 0 0 1 14.4 0V15"/><rect x="3.6" y="13.8" width="4" height="6.4" rx="1.8"/><rect x="16.4" y="13.8" width="4" height="6.4" rx="1.8"/></symbol>
     <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
     <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4.5" y="10.5" width="15" height="10.5" rx="3"/><path d="M8 10.5V7.8a4 4 0 0 1 8 0v2.7M12 14.5v2.5"/></symbol>
     <symbol id="i-direct" viewBox="0 0 24 24"><circle cx="4.5" cy="12" r="2"/><circle cx="19.5" cy="12" r="2"/><path d="M8.5 12h7M13 9l3 3-3 3"/></symbol>
@@ -96,6 +104,8 @@
     <svg class="strike" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-bolt"/></svg>
     <!-- What you can do to the other person, and to your own picture and voice -->
     <div id="fun" class="fun">
+      <button class="round" type="button" data-do="full" id="full" aria-pressed="false" aria-label="Full screen"><svg><use href="#i-full"/></svg></button>
+      <button class="round" type="button" data-do="shot" id="shot" aria-label="Take a picture of the call"><svg><use href="#i-shot"/></svg></button>
       <button class="zap" type="button" data-do="zap" id="zap" aria-label="Zap them: shakes their screen"><svg class="wait" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="21" pathLength="100"/></svg><svg class="bolt"><use href="#i-bolt"/></svg></button>
       <button class="round" type="button" data-do="tray" id="splash" aria-expanded="false" aria-controls="tray" aria-label="Splashes"><svg><use href="#i-splash"/></svg></button>
       <button class="round" type="button" data-do="wear" id="wear" aria-expanded="false" aria-controls="closet" aria-label="Things to wear"><svg><use href="#i-wear"/></svg></button>
@@ -111,7 +121,8 @@
         <button type="button" data-do="splash-5" id="splash-5" aria-label="Our icon"><canvas></canvas></button>
         <button type="button" data-do="splash-6" id="splash-6" aria-label="Smile"><canvas></canvas></button>
         <button type="button" data-do="splash-7" id="splash-7" aria-label="Goodbye"><canvas></canvas></button>
-        <button type="button" data-do="hush" id="hush" class="plain" aria-pressed="false" aria-label="Turn sounds off"><svg><use href="#i-sound"/></svg> Sounds</button>
+        <button type="button" data-do="hush" id="hush" class="plain half" aria-pressed="false" aria-label="Turn sounds off"><svg><use href="#i-sound"/></svg>Sounds</button>
+        <button type="button" data-do="calm" id="calm" class="plain half" aria-pressed="false" aria-label="Show splashes as still pictures"><svg><use href="#i-moves"/></svg>Motion</button>
       </div>
       <div id="closet" class="tray" hidden>
         <button type="button" data-do="wear-0" id="wear-0" aria-pressed="false" aria-label="Top hat"><canvas></canvas></button>
@@ -153,6 +164,7 @@
 
     <div id="bar" class="bar">
       <button class="round" type="button" data-do="chat" id="chat-open" aria-expanded="false" aria-controls="chat" aria-label="Chat and files"><svg><use href="#i-chat"/></svg><b id="unread" hidden></b></button>
+      <button class="round in-app" type="button" data-do="speaker" id="speaker" aria-label="Sound: loudspeaker. Change it" hidden><svg><use href="#i-sound"/></svg></button>
       <button class="round" type="button" data-do="mic" id="mic" aria-pressed="false" aria-label="Mute"><svg><use href="#i-mic"/></svg></button>
       <button class="round" type="button" data-do="camera" id="camera" aria-pressed="false" aria-label="Turn camera off"><svg><use href="#i-camera"/></svg></button>
       <button class="round" type="button" data-do="flip" id="flip" aria-label="Use the other camera" hidden><svg><use href="#i-flip"/></svg></button>
@@ -194,7 +206,7 @@
         <button class="big" type="button" data-do="start">Start a call</button>
         <button class="big hollow" type="button" data-do="start-dark"><svg class="logo"><use href="#i-tail"/></svg>Start without video</button>
       </div>
-      <button class="link in-app" type="button" data-do="paste">I have a link</button>
+      <button class="link" type="button" data-do="paste">I have a link</button>
       <ul class="badges" aria-label="What keeps your call safe">
         <li><svg><use href="#i-direct"/></svg>No server in between</li>
         <li><svg><use href="#i-lock"/></svg>Locked twice</li>
@@ -319,15 +331,18 @@
     </form>
   </dialog>
 
-  <!-- For the app: a link that came by message. -->
+  <!-- A link that came by message. -->
   <dialog id="paste" aria-labelledby="paste-title">
-    <h2 id="paste-title">Paste the link</h2>
-    <label>The link they sent you<input id="paste-text" inputmode="url" spellcheck="false" autocapitalize="off" autocomplete="off"></label>
-    <p id="paste-problem" class="problem" role="alert"></p>
-    <div class="answers">
-      <button class="big" type="button" data-do="paste-open">Open</button>
-      <button class="link" type="button" data-do="close">Cancel</button>
-    </div>
+    <h2 id="paste-title">Open a link</h2>
+    <form id="paste-form" method="dialog" autocomplete="off">
+      <button class="big" type="button" data-do="paste-clip" id="paste-clip"><svg><use href="#i-paste"/></svg>Paste the link</button>
+      <label>Or type it here<input id="paste-text" inputmode="url" spellcheck="false" autocapitalize="off" autocomplete="off" enterkeyhint="go" placeholder="https://"></label>
+      <p id="paste-problem" class="problem" role="alert"></p>
+      <div class="answers">
+        <button class="small" type="submit">Open</button>
+        <button class="link" type="button" data-do="close">Cancel</button>
+      </div>
+    </form>
   </dialog>
 
   <!-- During a call: what protects it right now. -->

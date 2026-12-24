@@ -3,7 +3,11 @@
 //! It introduces two browsers to each other. After that, sound, picture and text go directly from
 //! one to the other. The messages that it carries are sealed with a key from the link, which it
 //! never sees. It writes no log and stores nothing but the time when the room expires.
+//!
+//! It also fetches the small picture that belongs to a link to YouTube, so that nobody's browser has
+//! to talk to YouTube for that.
 
+mod film;
 mod room;
 
 use worker::{Context, Env, Request, Response, Result, event};
@@ -11,6 +15,9 @@ use worker::{Context, Env, Request, Response, Result, event};
 #[event(fetch)]
 async fn fetch(req: Request, env: Env, _ctx: Context) -> Result<Response> {
     let url = req.url()?;
+    if let Some(film) = tz_wire::tube::parse(url.path()) {
+        return film::show(&req, film).await;
+    }
     let Some((room, _)) = tz_wire::room::parse(url.path()) else {
         return Response::error("Not found", 404);
     };

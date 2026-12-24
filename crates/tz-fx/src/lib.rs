@@ -2,13 +2,14 @@
 //! backdrops.
 //!
 //! There are no model files. Every figure is made of soft shapes (`shape`), like modelling clay, and
-//! turned into triangles once (`mesh`). `figure` and `outfit` have the figures. `scene` says how
-//! splashes move, and `wear` where things sit on a head. `backdrop` has what can be behind a person.
-//! `painter` draws, for `stage` (the canvas over the picture) and `portrait` (the camera picture
-//! itself).
+//! turned into triangles once (`mesh`). `figure` and `outfit` have the figures, and `light` everything
+//! that shines or flutters around them. `scene` says how splashes move, and `wear` where things sit on
+//! a head. `backdrop` has what can be behind a person. `painter` draws, for `stage` (the canvas over
+//! the picture) and `portrait` (the camera picture itself).
 
 mod backdrop;
 mod figure;
+mod light;
 mod math;
 mod mesh;
 mod outfit;

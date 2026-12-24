@@ -7,7 +7,7 @@
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
-use tz_wire::room::{FIRST, GONE, MAX_MESSAGE, MAX_MESSAGES, PING, PONG, SECOND, closed};
+use tz_wire::room::{FIRST, GONE, KNOCK, MAX_MESSAGE, MAX_MESSAGES, PING, PONG, SECOND, closed};
 use worker::js_sys::{Date, Function, Reflect};
 use worker::wasm_bindgen::{self, JsCast, JsValue};
 use worker::worker_sys::{DurableObjectState, WebSocketRequestResponsePair};
@@ -78,6 +78,10 @@ impl DurableObject for Room {
             // A refused connection would look like a network error. A closed one can say why.
             server.accept()?;
             server.close(Some(closed::FULL), Some("room is full"))?;
+            // The two should know that someone else has their link.
+            for other in &others {
+                let _ = other.send_with_str(KNOCK);
+            }
             return Response::from_websocket(client);
         }
         self.state.accept_websocket_with_tags(&server, &[device]);

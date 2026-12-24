@@ -166,7 +166,7 @@ impl Files {
         if refused {
             return None;
         }
-        chat::file_picture(id, &name, &file);
+        chat::file_content(id, &name, &file);
         self.going.push(Outgoing {
             id,
             file,
@@ -374,7 +374,7 @@ impl Files {
         match all {
             Ok(all) => {
                 chat::file_state(id, &State::Here(&all));
-                chat::file_picture(id, &file.name, &all);
+                chat::file_content(id, &file.name, &all);
             }
             Err(_) => chat::file_state(id, &State::Stopped("There is not enough memory for it.")),
         }

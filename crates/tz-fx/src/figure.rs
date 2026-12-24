@@ -20,6 +20,8 @@ pub(crate) enum Figure {
     Bolt,
     /// A ball of steam.
     Puff,
+    /// Of joy.
+    Tear,
     Hat,
     Crown,
     Ears,
@@ -40,7 +42,7 @@ pub(crate) enum Figure {
 
 impl Figure {
     /// Everything that splashes need.
-    pub(crate) const SPLASHES: [Self; 9] = [
+    pub(crate) const SPLASHES: [Self; 10] = [
         Self::Heart,
         Self::Hand,
         Self::Fine,
@@ -50,6 +52,7 @@ impl Figure {
         Self::Tail,
         Self::Bolt,
         Self::Puff,
+        Self::Tear,
     ];
 }
 
@@ -95,6 +98,13 @@ pub(crate) fn build(figure: Figure) -> Vec<Part> {
             v(0., 0., 0.),
             1.1,
             18,
+        )],
+        Figure::Tear => vec![part(
+            0x3f_b4_ff,
+            &stick(v(0., -0.42, 0.), v(0., 0.95, 0.), 0.56, 0.05),
+            v(0., 0.1, 0.),
+            1.15,
+            26,
         )],
         Figure::Hand => with_arm(&hand(&[
             [v(0.36, 0.95, 0.), v(0.47, 1.62, 0.03)],

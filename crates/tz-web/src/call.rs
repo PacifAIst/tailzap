@@ -413,6 +413,19 @@ pub async fn loudness(connection: &RtcPeerConnection) -> f64 {
     (level.unwrap_or_default() * 6.0).min(1.0)
 }
 
+/// How loud this person is right now, from 0 to 1, as the microphone hears it. Nothing if the browser
+/// doesn't tell. Exactly 0 means that the microphone gives nothing at all.
+pub async fn own_loudness(connection: &RtcPeerConnection) -> Option<f64> {
+    let report = wait(connection.get_stats()).await.ok()?;
+    let entries = report.unchecked_into::<Map>().values().into_iter();
+    let source = entries.flatten().find(|entry| {
+        text(entry, "type").as_deref() == Some("media-source")
+            && text(entry, "kind").as_deref() == Some("audio")
+    })?;
+    let level = amount(&source, "audioLevel")?;
+    Some((level * 6.0).min(1.0))
+}
+
 /// What a report says about the own sound or picture on its way out.
 fn leaving<'a>(entries: &'a [JsValue], kind: &str) -> Option<&'a JsValue> {
     entries.iter().find(|entry| {

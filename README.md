@@ -26,20 +26,21 @@ Full-screen video chat for two people who know each other, with 3D splashes, sil
 | **Locked twice** | Once by the browser, and again by tailzap inside of that |
 | **Made to resist quantum computers** | Our keys come from X25519 *and* ML-KEM-1024. An attacker has to break both |
 | **New keys every 2 minutes** | A stolen key opens about two minutes of the call. Old keys are erased. Without a new key, sending stops after 3 minutes |
-| **The link is the key** | It holds 32 random bytes that browsers never send to a server. While the two of you are connected, nobody else can use it |
+| **The link is the key** | It holds 32 random bytes that browsers never send to a server |
+| **Two people, never three** | A third person who opens your link is sent away before anything connects, and both of you are told |
 | **Six digits to compare** | Every call asks for them. They are the same on both screens only if nobody is in between |
 | **Files need a yes** | Nothing is sent before the other person accepts it. Files that can start a program come with a warning |
 | **Your room stays yours** | With a background on, the real room never leaves your device. If something breaks, the camera goes off |
 | **Your face stays yours** | Your own device finds it, to put the hat on. Nothing about it is stored or sent |
 | **Sound that tells nothing** | All sound packets have the same size, so nobody can guess words from their length. The page measures whether your browser really does it |
 | **TLS 1.3 only** | For the page and for the handshake |
-| **Nothing from other sites** | No trackers, no ads, no outside code. The browser enforces that |
+| **Nothing from other sites** | No trackers, no ads, no outside code. The browser enforces that. The picture for a YouTube link comes through your own server, so YouTube doesn't learn who you are |
 | **Nothing is stored** | No account, no log, no recording. Chat and files are gone when you leave |
 | **A page that can't be swapped** | In the Android app, the whole page is inside the app. The server only does the handshake |
 
 During a call, the lock in the corner shows which key is in use and when the next one comes. Tap it for everything else.
 
-**What it can't hide:** as in any direct call, the other person learns your IP address, unless you use your own TURN server. The handshake server sees that two IP addresses wanted the same room. In a browser, you trust whoever serves the page, so host your own if that matters to you. A funny voice doesn't hide who you are.
+**What it can't hide:** as in any direct call, the other person learns your IP address, unless you use your own TURN server. The handshake server sees that two IP addresses wanted the same room, and which YouTube film a link in the chat leads to. It keeps neither. In a browser, you trust whoever serves the page, so host your own if that matters to you. A funny voice doesn't hide who you are.
 
 [SECURITY.md](SECURITY.md) says how all of this is checked, and [docs/PROTOCOL.md](docs/PROTOCOL.md) describes every byte.
 
@@ -48,11 +49,13 @@ During a call, the lock in the corner shows which key is in use and when the nex
 - **A link or QR code** that connects two people, and no one else.
 - **Calls without video.** Then only the logo shows, and it shines when someone speaks. The camera is never touched.
 - **Zap!** One button gently shakes the other person's screen. It needs 8 seconds to recharge.
-- **Eight 3D splashes** with sound that appear on both screens. Double tap the picture for hearts.
+- **Eight 3D splashes** with light, fire, confetti and sound that appear on both screens for two seconds. Double tap the picture for hearts.
+- **Full screen** with one button. On a phone, a wide picture turns to the side.
+- **A picture of the call** with one tap: both of you, and the splash. The other person is told.
 - **Twelve things to wear**: hats, cat ears, glasses, a moustache, a gold chain and more. They follow your head.
 - **Eight backgrounds**: a soft blur, under water, a beach, Jaén Cathedral, olive groves at sunset, snowy mountains, space and a party.
 - **Four voices**: high, deep, robot and echo.
-- **A chat with emoji and files** of up to 1 GB.
+- **A chat with emoji and files** of up to 1 GB. Films and songs play right there, and links to YouTube come with their picture.
 - **A call that repairs itself** when you walk out of the Wi-Fi. In our lab that takes about 6 seconds.
 - **Your own TURN server**, if your network blocks direct calls or you want to hide your IP address.
 
@@ -67,6 +70,8 @@ npx wrangler deploy
 ```
 
 The first time, your browser asks you to sign in to Cloudflare, and the build takes a few minutes. Near the end, the terminal shows the address of your tailzap, such as `https://tailzap.your-name.workers.dev`. Open it in a browser, or type it into the Android app.
+
+To update it later, run `git pull` and the same last command again. Your address stays the same.
 
 `cargo xtask pack` makes a folder named `ready` that goes online with the same last command, but on a computer without Rust.
 
@@ -84,7 +89,8 @@ An APK of 2 MB for Android 10 and newer. It looks the same as in the browser, an
 
 - The whole page is inside the app, so no server can hand out a changed one.
 - The call goes on while you look at another app, as a small picture in the corner. Close that picture, and you hang up.
-- Files go into `Download/tailzap`. To open a link, share the message with tailzap, or paste it.
+- The other person's voice comes from the loudspeaker, or from your headset if you have one. A button changes that.
+- Files go into `Download/tailzap`, and pictures of a call into `Pictures/tailzap`. To open a link, share the message with tailzap, or paste it.
 
 ```sh
 cargo xtask web

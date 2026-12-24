@@ -71,11 +71,13 @@ root_n+1 = HKDF-SHA-512(salt = root_n, key = ss_mlkem | ss_x25519, info = "tailz
 - **VP8 as fallback:** the first 10 bytes of key frames and 3 bytes of other frames stay readable. They reveal the frame type and picture size, not the picture.
 - **Data (key rounds, splashes, text) and files:** sealed the same way, with keys of their own.
 - The code runs in a browser worker through `RTCRtpScriptTransform`: Chrome and Edge 141+, Firefox 117+, Safari 15.4+. Older browsers get an "update your browser" page.
+- **No way around:** Chromium up to version 158 lets the frames of a line pass untouched for good if the encryption isn't there in the very moment in which the line is made. So sound and picture get it together, before anything else, and `encodedInsertableStreams` tells Chromium to hold back every frame without it.
 
 ## 4. Handshake Worker
 
 - `GET /r/<room_id>` opens a WebSocket to that room.
-- A room holds two people. A third gets "room is full".
+- A room holds two people. A third gets "room is full" before anything connects, and the two are told that someone tried.
+- `GET /film/<name>` fetches the title and the small picture of a YouTube film, so that nobody's browser has to ask YouTube. It answers only our own page.
 - It forwards sealed messages up to 16 KB and can't read them. Nothing is logged or stored.
 - Idle rooms sleep, so they don't use up the free plan's daily time. Unused rooms expire after 24 h.
 - It stays connected during the call only to allow a reconnect.
@@ -126,27 +128,31 @@ One person filling in TURN is normally enough. If the other person's network blo
 - The other person fills the screen in vertical format. You are in a small corner window. Tap it to swap.
 - Fun is on the right: zap, splashes, things to wear, backgrounds, voices. The call itself is at the bottom: chat, microphone, camera, flip, hang up.
 - Double tap on the video sends hearts.
-- Messages float over the video and fade. The chat panel keeps them until the call ends, with 150 emoji and files.
+- One button uses the whole screen. There the buttons hide after 3 seconds, and a phone turns to the side for a wide picture.
+- One button saves a picture of the call with both people and the splash. The other person is told.
+- Messages float over the video and fade. The chat panel keeps them until the call ends, with 150 emoji and files. Films and songs play inside of it, one at a time, and links to YouTube come with their picture.
+- Behind everything, our logo as a watermark in zigzag.
 - "Start without video" shows only the logo, which shines when someone speaks.
 - No public rooms and no random matching. Only people with the link can join.
 
-**A) Eight 3D splashes, about 2 seconds each**
+**A) Eight 3D splashes of 2 seconds**
 
 | Splash | What happens |
 |---|---|
-| Red hearts | A big heart beats twice while small ones rise |
-| Clapping hands | Two hands clap five times, with stars |
-| OK hand | A hand turns, makes the OK sign and nods |
-| Shining star | A gold star spins, stops and shines |
-| Angry face | A red face swells and shakes until steam comes out |
-| tailzap icon | The tail swings up and its bolt strikes |
-| Smiley | A yellow smiley falls in, bounces and giggles |
-| Goodbye | A hand waves |
+| Red hearts | A big heart beats, and with every beat it throws out small ones |
+| Clapping hands | Two hands clap five times. Every clap sends out a ring, stars and confetti |
+| OK hand | A hand turns, makes the OK sign and gets a shining ring |
+| Shining star | A gold star spins, stops and bursts into light |
+| Angry face | A red face swells and shakes while flames and smoke come out of it |
+| tailzap icon | The tail swings up, and its bolt strikes with real lightning |
+| Smiley | A yellow smiley falls in, bounces and laughs until tears fly |
+| Goodbye | A hand waves, and hearts and confetti fly away |
 
+- Then everything is gone. The tray closes as soon as one is chosen.
 - Only the splash number travels, so it is instant and sharp on both screens.
 - The figures are our own designs, not copies of Apple, Google or TikTok ones. The browser makes them from soft shapes when the call starts, so there are no model files.
 - Each has a short sound, made by the browser's synthesizer. One switch turns all of them off.
-- At most three splashes per second per person. For people who asked their device for less movement, the figures stand still.
+- At most three splashes per second per person. They move on every device, because nobody sees one without a tap. A switch shows them as still pictures, and on devices that ask for less movement a zap is only a nudge.
 - The icon is a cat's tail that ends in a lightning bolt.
 
 **B) Twelve face effects that stay on**
@@ -220,9 +226,10 @@ Main crates: `libcrux-ml-kem` 0.0.13 (its core code is formally verified), `x255
 | 5 | STUN pop-up, TURN fields, test button, relay only | The tick is remembered. A call works with direct connections blocked | Done |
 | 6 | Look, 8 splashes, floating text | Both screens show the same splash. 50 splashes in a row don't freeze the call | Done |
 | 7 | 12 face effects | Items stay in place when the head turns. At least 24 pictures per second on a mid-range phone | Built. Items stay in place. The speed on phones is still to be measured |
-| 8 | Phones, page hardening, README, SECURITY.md, deploy | Works on iPhone Safari and Android Chrome. VP9 battery use is measured against VP8 | Open: phones, first deploy, battery |
+| 8 | Phones, page hardening, README, SECURITY.md, deploy | Works on iPhone Safari and Android Chrome. VP9 battery use is measured against VP8 | Online. Open: iPhone, battery |
 | 9 | Start without video, zap, backgrounds, voices, chat panel, files | With a background on, no picture ever shows the room. Files arrive exactly as they were. Every voice has the right pitch on the other side | Done |
-| 10 | Android app | Installs and starts on Android 10 and 16, and holds a call with a browser | Built and signed. Still to be tried on a phone |
+| 10 | Android app | Installs and starts on Android 10 and 16, and holds a call with a browser | Done on emulated phones with Android 16 and 17. Open: Android 10, and more real phones |
+| 11 | Louder voice in the app, whole screen, picture of the call, YouTube, films and songs in the chat, new splashes | A phone with its music at zero still plays the other person | Done |
 
 Later: screen sharing, more effects, saving a short clip if both people agree.
 
@@ -254,6 +261,8 @@ On one Linux server without a graphics card, 24 December 2026. Chromium 159 with
 | 50 splashes in 16 s | No freeze |
 | Firefox 162 with Chromium 159, both ways round | Works, VP9, same code, DTLS 1.3 |
 | Browser that skips the decryption | Gets every frame, shows none |
+| Chrome 141, 149, 158 and 159 | Works. Until this was tested, the picture of someone who joined with 158 or older went around our encryption, and the other side didn't show it |
+| A link to YouTube | Both see its picture. Neither browser asks anybody but our server, which passes nothing on about them |
 | Recorded call, recomputed in Python from the protocol text | Same bytes |
 | Size of the page and its programs | 380 KB compressed. Backgrounds add 260 KB, things to wear 1.4 MB and voices 16 KB, each only when someone wants it |
 
@@ -295,8 +304,11 @@ Android app:
 
 | Test | Result |
 |---|---|
-| Links, addresses and files of the page | 186 checks on a computer |
+| Links, addresses and files of the page | 203 checks on a computer |
 | The page with files from inside, and a server that only does the handshake | Works, in Chromium |
-| The package | 2.1 MB, signed. The manifest asks for the camera, the microphone and nothing private |
+| Calls between the app on an emulated Android 17, with web views 145 and 149, and a browser | Picture and sound both ways: with a link from another app, with a pasted link, and when the app starts the call |
+| How loud the voice comes out of the phone | The keys at the side change it by more than 4 dB, down to silence. A phone with its music at zero starts at 45 %, and is at zero again after the call |
+| Picture of the call, whole screen, back key | It lies in the phone's gallery. The phone turns and hides its bars, and the back key ends that first |
+| The package | 2.2 MB, signed. The manifest asks for the camera, the microphone and nothing private |
 
-Not tested yet: Safari, real phones, the Android app on a phone, real cameras and faces, and a live address on Cloudflare.
+Not tested yet: Safari, most real phones, their loudspeakers and headsets, and the battery.

@@ -125,6 +125,9 @@ proof_A  = Expand(root_n+1, "tailzap v1 proof a", T ‖ nonce, 32)
 - The clear bytes can be read, but not changed: they are the associated data.
 - The receiver keeps a window of 1,024 counters per stream and refuses a frame that it has seen before.
 
+In a browser, this has to be in the way of every line of a call before anything else happens to that line. Some
+versions of Chromium let the frames pass untouched for good if it comes any later.
+
 There are no clear bytes in Opus sound, VP9 pictures, messages and files. Browsers cut VP8 frames into packets by
 looking at their first bytes, so 10 bytes of a VP8 key frame and 3 bytes of the others stay readable. They
 tell the kind of frame and the size of the picture.
@@ -154,6 +157,8 @@ message starts with its kind:
 | 7 | The receiver wants it: `id 4 ‖ from 8`. Everything from that place on, 0 for all of it |
 | 8 | The receiver has everything before a place: `id 4 ‖ upto 8` |
 | 9 | No, or not any more: `id 4`. Both sides can say this |
+| 10 | The sender has taken a picture of the call |
+| 11 | The picture for a YouTube link in an earlier message: `name of the film 11 ‖ length 2 ‖ title in UTF-8 ‖ JPEG`, with 24 KiB of JPEG at most. The receiver ignores it if there is no such link, and makes the address of the film itself |
 
 Unknown kinds are ignored, so that newer versions can add some.
 
@@ -191,6 +196,10 @@ before B answers, and reveals it only afterwards. The page stops after 8 failed 
   learns the other one's address.
 - **How much is sent.** Someone who watches the network sees when a call takes place, and about how large a
   picture or a file is.
-- **What the other person does.** They can record the call and keep your files, like in any other call.
+- **What the other person does.** They can record the call and keep your files, like in any other call. tailzap
+  says so when they use its button for a picture of the call, but not when they use the one of their phone.
+- **Which film you link to.** When you send a link to YouTube, your page asks your tailzap server for its
+  picture, and the server asks YouTube. So the server sees the name of the film, and YouTube sees the server.
+  The other person's page asks nobody.
 - **Erasing.** Keys are overwritten when they are no longer needed, but a browser may have moved copies around
   in memory.

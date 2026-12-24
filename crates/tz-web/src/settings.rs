@@ -9,6 +9,7 @@ const STUN: &str = "stun:stun.cloudflare.com:3478";
 const PLACE: &str = "tailzap.settings";
 const SKIP: &str = "tailzap.skip-notice";
 const QUIET: &str = "tailzap.quiet";
+const CALM: &str = "tailzap.calm";
 const BACKDROP: &str = "tailzap.backdrop";
 const DARK: &str = "tailzap.dark";
 
@@ -209,6 +210,16 @@ pub fn is_quiet() -> bool {
 
 pub fn keep_quiet(quiet: bool) {
     tick(QUIET, quiet);
+}
+
+/// Whether splashes are still pictures, and nothing shakes. Splashes move for everybody else, also on
+/// devices that ask for less movement: someone has just chosen one to see it move.
+pub fn is_calm() -> bool {
+    is_ticked(CALM)
+}
+
+pub fn keep_calm(calm: bool) {
+    tick(CALM, calm);
 }
 
 /// The background of the last call. Someone who hid their room once wants it hidden the next time too,

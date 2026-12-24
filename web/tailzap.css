@@ -42,6 +42,13 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 ul, ol { list-style: none; margin: 0; padding: 0; }
 :focus-visible { outline: 3px solid var(--zap); outline-offset: 3px; }
 .icons { position: absolute; width: 0; height: 0; }
+/* Our tail, over and over, in a zigzag that slowly moves by. One piece of it is 200 by 300. */
+body::before {
+  content: ""; position: fixed; inset: 0 0 -300px -200px; z-index: -1; background: url("zigzag.svg");
+  animation: drift 48s linear infinite; pointer-events: none;
+}
+[data-stage="call"]::before { animation-play-state: paused; }
+@keyframes drift { to { transform: translate(200px, -300px); } }
 body:not([data-app]) .in-app, body[data-app] .in-web { display: none !important; }
 
 /* Buttons */
@@ -51,6 +58,7 @@ body:not([data-app]) .in-app, body[data-app] .in-web { display: none !important;
 }
 .big.hollow { background: none; color: #fff; box-shadow: inset 0 0 0 3px #fff; display: flex; align-items: center; gap: 10px; padding: 13px 26px 13px 18px; }
 .big.hollow .logo { width: 28px; height: 28px; flex: none; }
+#paste-clip { display: flex; align-items: center; gap: 10px; margin-top: 16px; padding-left: 22px; }
 .big:active, .round:active, .zap:active { transform: scale(.95); }
 .link { font-weight: 800; padding: 12px 4px; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 5px; }
 .small { font-weight: 800; font-size: 16px; padding: 8px 15px; border-radius: 99px; border: 2px solid #000; }
@@ -59,12 +67,15 @@ body:not([data-app]) .in-app, body[data-app] .in-web { display: none !important;
   background: rgb(0 0 0 / .42); color: #fff; backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
   transition: transform .12s, background-color .15s;
 }
-:is(.round, .plain, .donate, .badges, .hint, .facts, .safe, .file) > svg {
+:is(.round, .plain, .donate, .badges, .hint, .facts, .safe, .file, #paste-clip) > svg {
   width: 27px; height: 27px; flex: none; fill: none; stroke: currentColor; stroke-width: 2.3; stroke-linecap: round; stroke-linejoin: round;
 }
 .badges svg { width: 24px; height: 24px; flex: none; fill: none; stroke: var(--zap); stroke-width: 2.3; stroke-linecap: round; stroke-linejoin: round; }
 .facts svg { width: 27px; height: 27px; flex: none; fill: none; stroke: var(--field); stroke-width: 2.3; stroke-linecap: round; stroke-linejoin: round; }
 .round[aria-pressed="true"], .fun .round[aria-expanded="true"] { background: #fff; color: #000; }
+/* The ring shows how loud you are: --voice goes from 0 to 1 */
+#mic::after { content: ""; position: absolute; inset: 0; border-radius: 50%; box-shadow: 0 0 0 calc(1px + var(--voice, 0) * 6px) var(--zap); opacity: min(1, calc(var(--voice, 0) * 9)); transition: box-shadow .16s, opacity .16s; pointer-events: none; }
+#mic[aria-pressed="true"]::after { opacity: 0; }
 .round.clear { background: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
 .round.go { background: var(--zap); color: #000; }
 .round.stop { background: var(--stop); }
@@ -198,11 +209,14 @@ main > section, .top, .tail, .frame, .deck, #call { display: none; }
 .words { position: absolute; left: 14px; right: 88px; bottom: calc(var(--bottom) + 68px); display: grid; gap: 7px; justify-items: start; z-index: 2; pointer-events: none; }
 .words li { background: rgb(0 0 0 / .42); padding: 8px 15px; border-radius: 19px; font-size: 18px; line-height: 1.35; overflow-wrap: anywhere; animation: said 9s both; max-height: 7em; overflow: hidden; }
 .words .mine { background: var(--zap); color: #000; }
+.words .tells { background: #fff; color: #000; font-weight: 800; font-size: 16px; }
 .words .large { font-size: 46px; line-height: 1.15; background: none; padding: 0 6px; }
 @keyframes said { from { opacity: 0; transform: translateY(14px); } 3%, 88% { opacity: 1; transform: none; } to { opacity: 0; } }
 
 /* The buttons: calls at the bottom, fun at the right */
 .bar { position: absolute; left: 0; right: 0; bottom: var(--bottom); display: flex; justify-content: center; gap: 14px; }
+/* The app has one more: where the sound comes out */
+[data-app] .bar { gap: 9px; } [data-app][data-stage="call"] .bar .round { width: 50px; height: 50px; }
 .bar b { position: absolute; top: -3px; right: -3px; min-width: 24px; height: 24px; border-radius: 99px; padding: 0 6px; background: var(--zap); color: #000; font-size: 15px; line-height: 24px; text-align: center; }
 .fun { position: absolute; right: 12px; bottom: calc(var(--bottom) + 72px); display: grid; gap: 11px; justify-items: center; }
 .zap { position: relative; width: 66px; height: 66px; border-radius: 50%; background: var(--zap); color: #000; display: grid; place-items: center; transition: transform .12s, background-color .2s; }
@@ -226,6 +240,7 @@ main > section, .top, .tail, .frame, .deck, #call { display: none; }
 .tray .soft { background: radial-gradient(circle at 26% 30%, #ffc27a 0 13%, transparent 30%), radial-gradient(circle at 74% 26%, #8ad4ff 0 12%, transparent 32%), radial-gradient(circle at 64% 74%, #ff8fb0 0 16%, transparent 36%), radial-gradient(circle at 22% 78%, #a5e6b0 0 13%, transparent 32%), #6b6f9c; }
 .tray button[aria-pressed="true"]:not(.plain) { background: rgb(255 255 255 / .22); box-shadow: 0 0 0 3px var(--zap); }
 .tray .plain { grid-column: 1 / -1; width: auto; height: 42px; display: flex; align-items: center; justify-content: center; gap: 8px; font-weight: 800; font-size: 16px; }
+.tray .plain.half { grid-column: span 2; }
 .tray .plain[aria-pressed="true"] { color: rgb(255 255 255 / .7); }
 .tray p { grid-column: 1 / -1; width: 0; min-width: 100%; text-align: center; font-size: 16px; line-height: 1.35; padding: 4px 6px; }
 .tray p:empty { display: none; }
@@ -237,8 +252,14 @@ main > section, .top, .tail, .frame, .deck, #call { display: none; }
 [data-stage="invite"] .fun { top: var(--top); bottom: auto; gap: 9px; }
 [data-stage="invite"] .fun .tray { top: 0; bottom: auto; }
 [data-stage="invite"] .bar { top: var(--top); left: 14px; right: auto; bottom: auto; display: grid; gap: 9px; }
-[data-stage="invite"] :is(#zap, #splash, #chat-open, #end) { display: none; }
+[data-stage="invite"] :is(#full, #shot, #zap, #splash, #chat-open, #speaker, #end) { display: none; }
 [data-stage="invite"] .deck .round { width: 48px; height: 48px; }
+
+/* Someone takes a picture: a white flash, like a camera */
+.frame::after { content: ""; position: absolute; inset: 0; z-index: 3; background: #fff; opacity: 0; pointer-events: none; border-radius: inherit; }
+[data-shot="1"] .frame::after { animation: shot-a .45s; } [data-shot="0"] .frame::after { animation: shot-b .45s; }
+@keyframes shot-a { from { opacity: .95; } to { opacity: 0; } }
+@keyframes shot-b { from { opacity: .95; } to { opacity: 0; } }
 
 /* The zap: a flash, and everything shakes for a moment. Two names again, for two in a row. */
 .strike { position: absolute; left: 50%; top: 42%; width: 240px; height: 240px; margin: -120px; fill: var(--zap); opacity: 0; pointer-events: none; filter: drop-shadow(0 0 30px var(--zap)); }
@@ -246,6 +267,13 @@ main > section, .top, .tail, .frame, .deck, #call { display: none; }
 [data-struck="1"] :is(.frame, .deck, .chat) { animation: shake-a .75s; } [data-struck="0"] :is(.frame, .deck, .chat) { animation: shake-b .75s; }
 @keyframes strike-a { 0% { opacity: 0; scale: .4; } 8%, 30% { opacity: 1; scale: 1.15; } 20% { opacity: .3; } to { opacity: 0; scale: 1; } }
 @keyframes strike-b { 0% { opacity: 0; scale: .4; } 8%, 30% { opacity: 1; scale: 1.15; } 20% { opacity: .3; } to { opacity: 0; scale: 1; } }
+/* On devices that ask for less movement, only a nudge. With "Motion" off, nothing. */
+@media (prefers-reduced-motion: reduce) {
+  [data-struck="1"] :is(.frame, .deck, .chat) { animation: nudge-a .3s; } [data-struck="0"] :is(.frame, .deck, .chat) { animation: nudge-b .3s; }
+}
+[data-calm="yes"][data-struck] :is(.frame, .deck, .chat) { animation: none; }
+@keyframes nudge-a { 30% { translate: -3px 0; } 70% { translate: 3px 0; } }
+@keyframes nudge-b { 30% { translate: -3px 0; } 70% { translate: 3px 0; } }
 @keyframes shake-a { 0%, 100% { translate: 0; rotate: 0deg; } 12% { translate: -7px 3px; rotate: -.5deg; } 26% { translate: 7px -3px; rotate: .5deg; } 40% { translate: -6px -2px; rotate: -.4deg; } 54% { translate: 5px 3px; rotate: .3deg; } 70% { translate: -3px 1px; rotate: -.2deg; } 85% { translate: 2px 0; rotate: .1deg; } }
 @keyframes shake-b { 0%, 100% { translate: 0; rotate: 0deg; } 12% { translate: -7px 3px; rotate: -.5deg; } 26% { translate: 7px -3px; rotate: .5deg; } 40% { translate: -6px -2px; rotate: -.4deg; } 54% { translate: 5px 3px; rotate: .3deg; } 70% { translate: -3px 1px; rotate: -.2deg; } 85% { translate: 2px 0; rotate: .1deg; } }
 
@@ -271,9 +299,22 @@ main > section, .top, .tail, .frame, .deck, #call { display: none; }
 .emoji button { height: 44px; font-size: 28px; line-height: 1; border-radius: 12px; font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif; }
 .emoji button:active { background: var(--mist); }
 
+/* A link to a film: its picture, and its title */
+.film { display: block; width: min(280px, 62vw); position: relative; color: inherit; text-decoration: none; white-space: normal; margin: 1px -8px; }
+.film img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 13px; background: rgb(0 0 0 / .12); }
+.film svg { position: absolute; left: 50%; top: calc(min(280px, 62vw) * .28125); width: 58px; height: 58px; margin: -29px; padding: 17px 15px 17px 19px; border-radius: 50%; background: rgb(0 0 0 / .68); fill: #fff; }
+.film strong { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-weight: 800; font-size: 16px; line-height: 1.3; margin: 7px 4px 0; }
+.film small { display: block; font-size: 14px; line-height: 1.3; margin: 1px 4px 2px; opacity: .72; }
+.words .film strong { color: #fff; } .words .mine .film strong { color: #000; }
+/* The picture says it all, so the address is not needed any more */
+li.has-film > a:not(.film) { display: none; }
+
 /* A file in the chat */
-.talk .file, .got li { width: min(290px, 100%); display: grid; grid-template-columns: auto 1fr; column-gap: 10px; align-items: center; white-space: normal; }
+.talk .file, .got .file { width: min(290px, 100%); display: grid; grid-template-columns: auto 1fr; column-gap: 10px; align-items: center; white-space: normal; }
 .file img { grid-column: 1 / -1; width: 100%; max-height: 240px; object-fit: contain; border-radius: 12px; margin-bottom: 7px; background: rgb(0 0 0 / .06); }
+.file :is(video, audio) { grid-column: 1 / -1; width: 100%; border-radius: 12px; margin-bottom: 7px; }
+.file video { max-height: 300px; background: #000; }
+.file audio { height: 44px; }
 .file strong { font-weight: 800; display: block; line-height: 1.25; } .file small { font-size: 15px; display: block; line-height: 1.3; }
 .file progress { grid-column: 1 / -1; width: 100%; height: 8px; margin-top: 8px; accent-color: var(--field); }
 .file .warn { grid-column: 1 / -1; font-size: 15px; line-height: 1.35; margin-top: 7px; font-weight: 800; color: #a30d22; }
@@ -325,14 +366,26 @@ main > section, .top, .tail, .frame, .deck, #call { display: none; }
 @media (max-width: 385px) {
   .tray { grid-template-columns: repeat(4, 54px); } .tray button { width: 54px; height: 54px; }
   .tray.two { grid-template-columns: repeat(2, 114px); } .tray.two button:not(.plain) { font-size: 16px; padding: 0 5px; }
-  .bar { gap: 11px; }
+  .bar { gap: 11px; } [data-app] .bar { gap: 7px; } [data-app][data-stage="call"] .bar .round { width: 48px; height: 48px; }
+}
+
+/* The smallest phones */
+@media (max-height: 600px) and (max-width: 759px) and (orientation: portrait) {
+  [data-stage="call"] .fun { gap: 6px; } [data-stage="call"] .fun .round { width: 44px; height: 44px; } .zap { width: 52px; height: 52px; }
+  [data-stage="call"] .me { width: 64px; height: 96px; border-radius: 15px; }
+}
+@media (max-width: 340px) {
+  .tray { grid-template-columns: repeat(4, 48px); gap: 5px; } .tray button { width: 48px; height: 48px; }
+  .tray.two { grid-template-columns: repeat(2, 101px); } .tray.two svg { width: 34px; height: 34px; } .tray .plain { font-size: 15px; }
+  .bar { gap: 8px; } [data-app] .bar { gap: 6px; } [data-app][data-stage="call"] .bar .round { width: 44px; height: 44px; }
 }
 
 /* A phone held sideways: all buttons in one row at the bottom */
 @media (max-height: 560px) and (orientation: landscape) {
-  [data-stage="call"] .bar { left: auto; right: 14px; gap: 9px; }
-  [data-stage="call"] .fun { right: auto; left: 14px; bottom: calc(var(--bottom) - 6px); grid-auto-flow: column; align-items: center; gap: 9px; }
-  .deck .round { width: 48px; height: 48px; } .zap { width: 58px; height: 58px; }
+  [data-stage="call"] .bar { left: auto; right: 12px; gap: 7px; }
+  [data-stage="call"] .fun { right: auto; left: 12px; bottom: calc(var(--bottom) - 5px); grid-auto-flow: column; align-items: center; gap: 7px; }
+  .deck .round, [data-app][data-stage="call"] .bar .round { width: 44px; height: 44px; } .zap { width: 54px; height: 54px; }
+  .tray .plain.half { grid-column: span 4; }
   [data-stage="call"] .tray { right: auto; left: 0; bottom: calc(100% + 10px); grid-template-columns: repeat(8, 54px); } .tray button { width: 54px; height: 54px; }
   [data-stage="call"] .tray.two { grid-template-columns: repeat(4, 116px); }
   [data-stage="invite"] .me { height: 100% !important; }
@@ -403,6 +456,26 @@ dialog :focus-visible, .sheet :focus-visible { outline-color: var(--field); }
 .served { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: 17px; } .served b { overflow-wrap: anywhere; }
 .noscript { position: relative; z-index: 9; padding: 22px; }
 
+/* The whole screen for the picture. On phones it nearly is already, so there only the bars of the phone
+   and, after a few seconds, the buttons go away. */
+.fun, .bar, .lock { transition: opacity .3s, visibility 0s; }
+[data-full="yes"][data-idle="yes"][data-stage="call"] :is(.fun, .bar, .lock) { opacity: 0; visibility: hidden; transition: opacity .3s, visibility 0s .3s; }
+[data-full="yes"][data-idle="yes"][data-stage="call"] { cursor: none; }
+@media (min-width: 760px) and (min-height: 561px) {
+  [data-full="yes"][data-stage="call"] :is(.frame, .deck) { inset: 0; aspect-ratio: auto; max-width: none; transform: none; border-radius: 0; }
+  [data-full="yes"][data-stage="call"] .frame { overflow: hidden; background: var(--field) url("zigzag.svg"); }
+  [data-full="yes"][data-stage="call"] .frame #them { background: none; }
+  [data-full="yes"][data-stage="call"]:not([data-swap="yes"]) :is(#them, #them-dark) { border-radius: 0; }
+  [data-full="yes"][data-stage="call"][data-swap="yes"] .me { border-radius: 0; }
+  [data-full="yes"][data-stage="call"] .bar { left: 0; right: 0; bottom: var(--bottom); display: flex; }
+  [data-full="yes"][data-stage="call"] .fun { left: auto; right: 16px; bottom: var(--bottom); }
+  [data-full="yes"][data-stage="call"] .tray { left: auto; right: calc(100% + 12px); }
+  [data-full="yes"][data-stage="call"] .words { left: 20px; right: 40%; bottom: calc(var(--bottom) + 68px); }
+}
+@media (min-width: 1100px) and (min-height: 561px) {
+  [data-full="yes"][data-chat="open"][data-stage="call"] :is(.frame, .deck) { left: 0; right: 398px; }
+}
+
 /* A tiny window, as when the app shrinks to a picture in the corner: only the other person */
 @media (max-width: 240px) {
   .deck, #call, .chat, .me, .top, .tail, dialog, main :is(p, button, ul, form, .got, .sheet) { display: none !important; }
@@ -412,6 +485,5 @@ dialog :focus-visible, .sheet :focus-visible { outline-color: var(--field); }
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after { transition: none !important; }
   .lock .bolt { animation-duration: 0s !important; }
-  .words li { animation: none; }
-  :is(.frame, .deck, .chat) { animation: none !important; }
+  .words li, body::before { animation: none; }
 }

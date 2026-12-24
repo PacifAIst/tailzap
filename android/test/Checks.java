@@ -29,6 +29,7 @@ public final class Checks {
         servers();
         links();
         names();
+        films();
         page(Paths.get(arguments[0]));
         System.out.println(count + " checks passed");
     }
@@ -44,6 +45,18 @@ public final class Checks {
             "example.com:99999", "example.com:", "me@example.com", "a b.example", ".example.com", "example.com.",
             "example..com", "-a.example", "javascript:alert(1)", "https://", "example.com?x", "example.com#x"}) {
             same(Link.server(wrong), null);
+        }
+    }
+
+    private static void films() {
+        same(Site.isPage("/"), true);
+        same(Site.isPage(""), true);
+        same(Site.isPage("/film/dQw4w9WgXcQ"), false);
+        same(Site.isPage("/index.html"), false);
+        same(Site.isFilm("/film/dQw4w9WgXcQ"), true);
+        for (String wrong : new String[] {null, "", "/", "/film/", "/film/dQw4w9WgXcQ/", "/film/../index.html", "/film/dQw4w9WgXc%",
+            "/films/dQw4w9WgXcQ", "/x/film/dQw4w9WgXcQ"}) {
+            same(Site.isFilm(wrong), false);
         }
     }
 

@@ -135,6 +135,7 @@ export const arrived = (page) =>
     return {
       codec,
       received: of("video").framesReceived ?? 0,
+      bytes: of("video").bytesReceived ?? 0,
       decoded: of("video").framesDecoded ?? 0,
       sound: of("audio").totalAudioEnergy ?? 0,
       time: document.querySelector("#them").currentTime,

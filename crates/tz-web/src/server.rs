@@ -25,6 +25,8 @@ pub enum News {
     Second,
     /// The other person has left.
     Gone,
+    /// A third person has opened the link, and was sent away.
+    Knock,
     /// A sealed message from the other browser.
     Message(Vec<u8>),
     /// The connection has ended, with the code that says why.
@@ -64,6 +66,7 @@ impl Server {
                     Some(room::FIRST) => News::First,
                     Some(room::SECOND) => News::Second,
                     Some(room::GONE) => News::Gone,
+                    Some(room::KNOCK) => News::Knock,
                     _ => return,
                 },
             };

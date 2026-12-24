@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 
 const at = (path) => fileURLToPath(new URL(`../${path}`, import.meta.url));
 
-export async function serve({ host = "127.0.0.1", port = 0, tls = "TLSv1.3", vars = {}, page = false } = {}) {
+export async function serve({ host = "127.0.0.1", port = 0, tls = "TLSv1.3", vars = {}, page = false, https, outside } = {}) {
   const options = convertV4MiniflareOptions({
     host,
     port,
@@ -17,10 +17,14 @@ export async function serve({ host = "127.0.0.1", port = 0, tls = "TLSv1.3", var
     durableObjects: { ROOM: { className: "Room", useSQLite: true } },
     bindings: vars,
     cf: { tlsVersion: tls },
+    // What the server gets when it asks another site.
+    ...(outside && { outboundService: outside }),
+    // A key and a certificate, for browsers that insist on a secure address.
+    ...(https && { https: true, httpsKey: https.key, httpsCert: https.certificate }),
     ...(page && {
       assets: {
         directory: at("dist"),
-        routerConfig: { has_user_worker: true, static_routing: { user_worker: ["/r/*"] } },
+        routerConfig: { has_user_worker: true, static_routing: { user_worker: ["/r/*", "/film/*"] } },
       },
     }),
   });

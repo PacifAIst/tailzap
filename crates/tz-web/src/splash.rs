@@ -8,7 +8,8 @@ use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::spawn_local;
 use web_sys::{CanvasRenderingContext2d, HtmlCanvasElement};
 
-use crate::dom::{Result, by_id, document, is_calm, now, sleep, window};
+use crate::dom::{Result, by_id, document, now, sleep, window};
+use crate::settings::is_calm;
 use crate::sound::{Speaker, score};
 
 /// Sharp enough for every screen.
@@ -64,6 +65,20 @@ impl Splashes {
                 sleep(30).await;
             }
         });
+    }
+
+    /// With `calm`, splashes are still pictures from now on.
+    pub fn set_calm(&self, calm: bool) {
+        if let Some(show) = &self.0 {
+            show.stage.borrow_mut().set_calm(calm);
+        }
+    }
+
+    /// Draws the picture for this moment once more, for someone who wants to copy it right now.
+    pub fn draw_again(&self) {
+        if let Some(show) = &self.0 {
+            let _ = show.stage.borrow_mut().draw(now());
+        }
     }
 
     /// Plays a splash. Without a speaker it makes no sound.

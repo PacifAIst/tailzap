@@ -26,6 +26,8 @@ final class Site {
     /** Names of files have only these letters, and no folder starts with a dot. */
     private static final Pattern NAME = Pattern.compile("([A-Za-z0-9_-][A-Za-z0-9_.-]*/)*[A-Za-z0-9-][A-Za-z0-9_.-]*");
 
+    private static final Pattern FILM = Pattern.compile("/film/[A-Za-z0-9_-]{11}");
+
     /** What a web server says about its connection and about other sites means nothing inside an app. */
     private static final List<String> RULES = Arrays.asList(
             "Content-Security-Policy", "Permissions-Policy", "Referrer-Policy", "X-Content-Type-Options");
@@ -39,11 +41,21 @@ final class Site {
         this.headers = Collections.unmodifiableMap(headers(files.open("_headers")));
     }
 
+    /** Whether this is the page itself. Nothing else may ever fill the window. */
+    static boolean isPage(String path) {
+        return path == null || path.isEmpty() || path.equals("/");
+    }
+
     /** Which file belongs to an address, or null if there can't be one. */
     static String name(String path) {
-        if (path == null || path.isEmpty() || path.equals("/")) return "index.html";
+        if (isPage(path)) return "index.html";
         String name = path.substring(1);
         return path.charAt(0) == '/' && NAME.matcher(name).matches() && !name.contains("..") ? name : null;
+    }
+
+    /** Whether this is where the server has the picture of a film. See tube.rs. */
+    static boolean isFilm(String path) {
+        return path != null && FILM.matcher(path).matches();
     }
 
     /** What is inside a file. Browsers refuse programs that don't say what they are. */

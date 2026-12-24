@@ -5,15 +5,18 @@ use std::rc::Rc;
 
 use tz_wire::files::Note;
 use tz_wire::keys::Order;
+use tz_wire::tube;
 use wasm_bindgen_futures::spawn_local;
 use web_sys::{Blob, Element, File, HtmlAnchorElement, HtmlInputElement, Url};
 
 use super::studio::number;
-use super::{App, Stage, press};
-use crate::dom::{Result, by_id, document, make, now, page, set_text, show, sleep};
+use super::{App, Stage};
+use crate::dom::{Result, by_id, document, make, now, page, press, set, set_text, show, sleep};
 use crate::event::Event;
+use crate::film::{self, Film};
 use crate::over::Reason;
-use crate::{call, chat, phone, settings, tray, zap};
+use crate::phone::Way;
+use crate::{call, chat, phone, settings, shot, sound, tray, zap};
 
 use wasm_bindgen::JsCast as _;
 
@@ -26,8 +29,14 @@ const SENSES: u8 = 3;
 /// One more byte follows: the number of the splash.
 const SPLASH: u8 = 4;
 const ZAP: u8 = 5;
+/// The other person has taken a picture of the call.
+const SHOT: u8 = 10;
+/// The picture of a film follows, see `tz_wire::tube`.
+const FILM: u8 = 11;
 /// Splashes that come faster than this are ignored, on both sides.
 const SPLASH_MS: f64 = 300.0;
+/// Nobody needs to hear more often than this that someone else tries to get in.
+const KNOCK_MS: f64 = 30_000.0;
 
 /// The longest message, in bytes.
 const LONGEST: usize = 8_000;
@@ -49,7 +58,20 @@ impl App {
                 settings::keep_quiet(self.quiet);
                 self.show_quiet();
             }
+            "calm" => {
+                let calm = !settings::is_calm();
+                settings::keep_calm(calm);
+                if let Some(splashes) = &self.splashes {
+                    splashes.set_calm(calm);
+                }
+                show_calm();
+            }
             "zap" => self.zap(),
+            "shot" => self.take_picture().await,
+            "speaker" => {
+                self.turning = true;
+                phone::speaker();
+            }
             "chat" => self.open_chat(!chat::is_open()),
             "emoji" => chat::emoji(!chat::emoji_is_open()),
             "attach" => by_id::<HtmlInputElement>("files").click(),
@@ -66,6 +88,8 @@ impl App {
             _ => {
                 let file = |start: &str| name.strip_prefix(start)?.parse::<u32>().ok();
                 if let Some(splash) = number(name, "splash-") {
+                    // Nothing may stand in front of it.
+                    tray::close();
                     if now() - self.splashed > SPLASH_MS {
                         self.splashed = now();
                         self.say(&[SPLASH, splash]);
@@ -117,6 +141,19 @@ impl App {
                 self.struck = now();
                 zap::strike(self.speaker.as_ref().filter(|_| !self.quiet));
                 chat::tell("They zapped you");
+            }
+            Some((&SHOT, _)) if now() - self.pictured > 1_000.0 => {
+                self.pictured = now();
+                shot::flash();
+                if let Some(speaker) = self.speaker.as_ref().filter(|_| !self.quiet) {
+                    let _ = speaker.play(sound::CLICK);
+                }
+                chat::announce("They took a picture of the call");
+            }
+            Some((&FILM, film)) => {
+                if let Some((name, title, picture)) = tube::unpack(film) {
+                    chat::film(name, title, picture, false);
+                }
             }
             // About a file, or from a newer version of tailzap.
             _ => {
@@ -175,6 +212,53 @@ impl App {
         press("hush", self.quiet, "i-sound", label);
     }
 
+    /// The other person's voice comes out somewhere else now.
+    pub(super) fn show_way(&mut self, way: Way) {
+        let (icon, words) = match way {
+            Way::Loud => ("#i-sound", "Loudspeaker"),
+            Way::Ear => ("#i-ear", "Speaker at the ear"),
+            Way::Head => ("#i-head", "Headset"),
+            Way::Free => return show("speaker", false),
+        };
+        show("speaker", true);
+        let label = format!("Sound: {words}. Change it");
+        set("speaker", "aria-label", &label);
+        if let Ok(Some(picture)) = by_id::<Element>("speaker").query_selector("use") {
+            let _ = picture.set_attribute("href", icon);
+        }
+        if std::mem::take(&mut self.turning) {
+            chat::announce(words);
+        }
+    }
+
+    /// Takes a picture of the call and saves it. The other person is told, because it shows them.
+    async fn take_picture(&mut self) {
+        if self.stage != Stage::Call {
+            return;
+        }
+        tray::close();
+        let Ok(picture) = shot::take(self.splashes.as_ref()).await else {
+            return chat::announce("This browser can’t take a picture.");
+        };
+        shot::flash();
+        if let Some(speaker) = self.speaker.as_ref().filter(|_| !self.quiet) {
+            let _ = speaker.play(sound::CLICK);
+        }
+        self.say(&[SHOT]);
+        let name = shot::name();
+        let done = if phone::is_app() {
+            if phone::save_picture(&name, &picture).await {
+                "Picture saved in your gallery"
+            } else {
+                "tailzap can’t save pictures here."
+            }
+        } else {
+            save(&name, &picture).await;
+            "Picture saved in your downloads"
+        };
+        chat::announce(done);
+    }
+
     fn zap(&mut self) {
         if self.stage != Stage::Call || now() - self.zapped < zap::RECHARGE_MS {
             return;
@@ -206,6 +290,37 @@ impl App {
             self.say(&[&[TEXT], text.as_bytes()].concat());
             chat::say(text, true);
             chat::emoji(false);
+            if let Some(name) = tube::film(text).map(str::to_owned) {
+                let events = self.events.clone();
+                // Without an answer, there is just the link.
+                spawn_local(async move {
+                    if let Ok(film) = film::find(name).await {
+                        events.send(Event::Film(film));
+                    }
+                });
+            }
+        }
+    }
+
+    /// The picture of a film has come from the server. The other person gets it from here.
+    pub(super) fn has_film(&self, film: &Film) {
+        if self.stage != Stage::Call {
+            return;
+        }
+        let Film {
+            name,
+            title,
+            picture,
+        } = film;
+        chat::film(name, title, picture, true);
+        self.say(&[&[FILM][..], &tube::pack(name, title, picture)].concat());
+    }
+
+    /// A third person has opened the link. The server has sent them away already.
+    pub(super) fn has_knocked(&mut self) {
+        if self.stage == Stage::Call && now() - self.knocked > KNOCK_MS {
+            self.knocked = now();
+            chat::announce("Someone else opened your link. They can’t get in: a call is for two.");
         }
     }
 
@@ -294,4 +409,16 @@ async fn save(name: &str, content: &Blob) {
             let _ = Url::revoke_object_url(&address);
         });
     }
+}
+
+/// The switch for still pictures shows what it is set to.
+pub(super) fn show_calm() {
+    let calm = settings::is_calm();
+    page("calm", if calm { "yes" } else { "no" });
+    let label = if calm {
+        "Let splashes move"
+    } else {
+        "Show splashes as still pictures"
+    };
+    press("calm", calm, "i-moves", label);
 }
