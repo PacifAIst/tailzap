@@ -235,5 +235,6 @@ Things to wear, on a made-up 3D head whose true position is known:
 | Time to follow a face, in a worker, on this server's processor | 4 ms. Finding one takes 3.5 ms |
 | Work for the page itself, per picture at 720p | About 6 ms, plus drawing on the graphics card |
 | Firefox and Chromium | Both work |
+| Call of 12 minutes with a change of clothes every 10 seconds | No freeze, and memory does not grow |
 
 Not tested yet: Safari, real phones, real cameras and faces, and a live address on Cloudflare.
