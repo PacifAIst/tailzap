@@ -6,13 +6,14 @@ use tz_wire::voice::Voice;
 use wasm_bindgen_futures::spawn_local;
 use web_sys::{HtmlVideoElement, MediaStream};
 
-use super::{App, own, press};
+use super::{App, Stage, own, press};
 use crate::booth::Booth;
 use crate::call::Own;
-use crate::dom::{Result, by_id, has, is_touch, page, set, set_text, show, window};
+use crate::dom::{Result, by_id, has, is_touch, now, page, set, set_text, show, window};
 use crate::event::Event;
 use crate::media::{self, Picture, Problem};
 use crate::mirror::{self, Mirror};
+use crate::phone::{self, Busy};
 use crate::settings;
 use crate::splash::Splashes;
 use crate::tray;
@@ -170,6 +171,12 @@ impl App {
         self.dress();
         self.show_picture().await;
         self.tell_senses();
+        // Android has to know that the camera is used too.
+        phone::busy(if self.stage == Stage::Call {
+            Busy::Call
+        } else {
+            Busy::Waiting
+        });
     }
 
     pub(super) fn show_me(&self) {
@@ -362,7 +369,33 @@ impl App {
                 });
             }
             News::Face(_) => {}
-            News::Broken => {
+            // Once more, with the same things. If that doesn't last, it doesn't work here.
+            News::Lost if now() - self.renewed > 10_000.0 => {
+                self.renewed = now();
+                let old = self.mirror.take();
+                let Some(old) = old.map(|old| (old.outfit(), old.backdrop())) else {
+                    return;
+                };
+                if let Some(media) = &mut self.media {
+                    media.dressed = None;
+                }
+                let Some(new) = self.mirror() else {
+                    return self.events.send(Event::Mirror(News::Broken));
+                };
+                let (outfit, place) = old;
+                if !outfit.is_empty() {
+                    new.learn(Skill::Face);
+                }
+                for item in outfit {
+                    new.change(item);
+                }
+                if place.is_some() {
+                    new.learn(Skill::Person);
+                    new.stand_before(place);
+                }
+                self.look_again().await;
+            }
+            News::Broken | News::Lost => {
                 self.mirror = None;
                 self.show_places();
                 for item in Item::ALL {
@@ -460,7 +493,7 @@ impl App {
         self.asleep += 1;
         if self.asleep > 3 {
             self.choose_voice(None).await;
-            self.warn("Your phone stopped the voice. They hear your own one now.");
+            self.warn("Your browser stopped the voice. They hear your own one now.");
         }
     }
 

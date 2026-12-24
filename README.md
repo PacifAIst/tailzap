@@ -7,26 +7,58 @@
   Send a link. They tap it. You see each other.
 </p>
 
-<p align="center"><img src="assets/screens.webp" width="828" alt="Five phone screens: the first page with a cat's tail, the link with its QR code, a call with a big 3D heart, someone who puts on a crown, heart glasses, a moustache and a bow tie, and the security code"></p>
+<p align="center">
+  <a href="https://whydonate.com/fundraising/support-100-free-open-source-github-repositories"><img src="assets/donate.png" alt="Donate" height="60"></a>
+</p>
 
-Full-screen video chat for two people who know each other, with 3D splashes and silly hats. It runs in the browser: no app, no account. Picture, sound and messages go straight from one browser to the other, encrypted with keys that resist quantum computers too and change every two minutes.
+<p align="center"><img src="assets/screens.webp" width="828" alt="Eight phone screens: the first page with its safety badges, the link with a QR code, a call with a big 3D heart, a man with a top hat, sunglasses and a gold chain on a drawn beach, a woman who picks a space background, the chat with a picture that has arrived, a call without video where only the logo shows, and the safety window with six digits"></p>
+
+Full-screen video chat for two people who know each other, with 3D splashes, silly hats and drawn backgrounds. It runs in the browser, and there is an Android app too. No account. Everything goes straight from one device to the other, encrypted with keys that resist quantum computers and change every two minutes.
 
 > [!IMPORTANT]
-> This is an early version. It is tested in Chromium and Firefox, and between separate networks in a lab. It has not been tried in Safari or on real phones yet, and nobody outside the project has reviewed the encryption.
+> This is an early version. It is tested in Chromium and Firefox, and between separate networks in a lab. It has not been tried in Safari or on real phones yet, the Android app included, and nobody outside the project has reviewed the encryption.
+
+## What keeps you safe
+
+| | |
+|---|---|
+| **No server in between** | Picture, sound, messages and files go straight from one device to the other |
+| **Locked twice** | Once by the browser, and again by tailzap inside of that |
+| **Made to resist quantum computers** | Our keys come from X25519 *and* ML-KEM-1024. An attacker has to break both |
+| **New keys every 2 minutes** | A stolen key opens about two minutes of the call. Old keys are erased. Without a new key, sending stops after 3 minutes |
+| **The link is the key** | It holds 32 random bytes that browsers never send to a server. While the two of you are connected, nobody else can use it |
+| **Six digits to compare** | Every call asks for them. They are the same on both screens only if nobody is in between |
+| **Files need a yes** | Nothing is sent before the other person accepts it. Files that can start a program come with a warning |
+| **Your room stays yours** | With a background on, the real room never leaves your device. If something breaks, the camera goes off |
+| **Your face stays yours** | Your own device finds it, to put the hat on. Nothing about it is stored or sent |
+| **Sound that tells nothing** | All sound packets have the same size, so nobody can guess words from their length. The page measures whether your browser really does it |
+| **TLS 1.3 only** | For the page and for the handshake |
+| **Nothing from other sites** | No trackers, no ads, no outside code. The browser enforces that |
+| **Nothing is stored** | No account, no log, no recording. Chat and files are gone when you leave |
+| **A page that can't be swapped** | In the Android app, the whole page is inside the app. The server only does the handshake |
+
+During a call, the lock in the corner shows which key is in use and when the next one comes. Tap it for everything else.
+
+**What it can't hide:** as in any direct call, the other person learns your IP address, unless you use your own TURN server. The handshake server sees that two IP addresses wanted the same room. In a browser, you trust whoever serves the page, so host your own if that matters to you. A funny voice doesn't hide who you are.
+
+[SECURITY.md](SECURITY.md) says how all of this is checked, and [docs/PROTOCOL.md](docs/PROTOCOL.md) describes every byte.
 
 ## What you get
 
 - **A link or QR code** that connects two people, and no one else.
+- **Calls without video.** Then only the logo shows, and it shines when someone speaks. The camera is never touched.
+- **Zap!** One button gently shakes the other person's screen. It needs 8 seconds to recharge.
 - **Eight 3D splashes** with sound that appear on both screens. Double tap the picture for hearts.
-- **Twelve things to wear**: hats, cat ears, glasses, a moustache, a gold chain and more. They follow your head, and you both see them.
-- **Short messages** that float over the picture.
+- **Twelve things to wear**: hats, cat ears, glasses, a moustache, a gold chain and more. They follow your head.
+- **Eight backgrounds**: a soft blur, under water, a beach, Jaén Cathedral, olive groves at sunset, snowy mountains, space and a party.
+- **Four voices**: high, deep, robot and echo.
+- **A chat with emoji and files** of up to 1 GB.
 - **A call that repairs itself** when you walk out of the Wi-Fi. In our lab that takes about 6 seconds.
 - **Your own TURN server**, if your network blocks direct calls or you want to hide your IP address.
-- **A security code**: six digits that tell you both whether someone is in between.
 
-## Put your own online
+## Your own server
 
-It fits into Cloudflare's free plan. You need a free Cloudflare account, [Node.js](https://nodejs.org) and [Rust](https://rustup.rs).
+It introduces the two people and serves the page. It fits into Cloudflare's free plan. You need a free Cloudflare account, [Node.js](https://nodejs.org) and [Rust](https://rustup.rs).
 
 ```sh
 git clone https://github.com/PacifAIst/tailzap
@@ -46,6 +78,23 @@ routes = [{ pattern = "call.example.com", custom_domain = true }]
 
 Then open your domain in the Cloudflare dashboard, and under **SSL/TLS > Edge Certificates** set **Minimum TLS Version** to 1.3 and switch on **Always Use HTTPS**.
 
+## The Android app
+
+An APK of 2 MB for Android 10 and newer. It looks the same as in the browser, and people with the app and people without it can call each other. This is different:
+
+- The whole page is inside the app, so no server can hand out a changed one.
+- The call goes on while you look at another app, as a small picture in the corner. Close that picture, and you hang up.
+- Files go into `Download/tailzap`. To open a link, share the message with tailzap, or paste it.
+
+```sh
+cargo xtask web
+SERVER=call.example.com android/build.sh
+```
+
+This needs the Android SDK and a JDK, and puts the APK into `android/out`. If you leave out `SERVER`, the app asks for the address of your server when it starts for the first time. Phones only accept an update that is signed with the same key, so read the top of [android/build.sh](android/build.sh) before you give the app to others.
+
+The app has no permission to read your files, contacts, messages or place. [Its manifest](android/AndroidManifest.xml) says what it may do, and why.
+
 ## How it works
 
 ```
@@ -53,23 +102,18 @@ Then open your domain in the Cloudflare dashboard, and under **SSL/TLS > Edge Ce
   | ---- sealed offer, first half of the key ----------------> |
   | <--- sealed answer, second half of the key --------------- |
   |                                                            |
-  | <============ picture, sound, messages, new keys ========> |
+  | <======= picture, sound, messages, files, new keys ======> |
                      directly, never through a server
 ```
 
-- The link holds 32 random bytes after the `#`, a part that browsers never send to a server.
-- Both browsers agree on a key with X25519 and ML-KEM-1024. An attacker would have to break both.
-- Every frame of sound and picture is encrypted with it, inside the encryption that WebRTC already has.
-- The handshake server sees two IP addresses in the same room. It can't read anything and keeps no log.
-- For the things to wear, your own device finds your face. The hat becomes part of your picture before it is encrypted. Nothing about your face is stored or sent.
-
-[docs/PROTOCOL.md](docs/PROTOCOL.md) describes every byte, and [SECURITY.md](SECURITY.md) says what is checked and what is not protected.
+- The handshake is sealed with a key from the link. The server passes it on, but can't read or change it.
+- Every frame of sound and picture, every message and every piece of a file is encrypted in a worker that nothing else in the page can look into.
+- Hats, backgrounds and voices become part of your picture and sound before they are encrypted.
 
 ## Good to know
 
-- **Browsers:** Chrome and Edge 141, Firefox 117, Safari 15.4, or newer. The things to wear need Safari 16.4.
+- **Browsers:** Chrome and Edge 141, Firefox 117, Safari 15.4, or newer. Things to wear and backgrounds need Safari 16.4. The Android app uses a part of Android that updates by itself, Android System WebView, and needs version 141 of it.
 - **Direct calls don't always work.** Some company and mobile networks block them. tailzap says so, and a TURN server on one side solves it.
-- **You trust whoever serves the page.** That is true for every web app. If it matters to you, host your own.
 
 ## Work on it
 
@@ -87,12 +131,22 @@ The network tests build two homes with routers on your computer. They need Linux
 | `crates/tz-crypto` | The protocol: keys, rounds and frames. No browser, no network |
 | `crates/tz-cipher` | The worker that holds the keys |
 | `crates/tz-web` | The page |
-| `crates/tz-fx` | The 3D splashes and the things to wear, made of clay shapes instead of model files |
-| `crates/tz-face` | Finds your face and follows it: two small networks by Google, and an engine for them |
+| `crates/tz-fx` | The 3D splashes, the things to wear and the backgrounds |
+| `crates/tz-face` | Finds your face and tells you from your room: three small networks by Google, and an engine for them |
+| `crates/tz-voice` | The four voices |
 | `crates/tz-signal` | The handshake server for Cloudflare |
 | `crates/tz-wire` | What these parts say to each other |
+| `web/places` | The drawings of the backgrounds |
+| `android` | The Android app: one window, no libraries |
 | `vectors` | Test values, and a second implementation in Python |
+
+The people in the pictures don't exist. An AI made them for the tests.
 
 ## Licence
 
-[AGPL-3.0](LICENSE). If you run a changed version for others, you have to share your changes. The typefaces in `web/fonts` are under the SIL Open Font License, and the [face networks](crates/tz-face/models) by Google under the Apache License 2.0.
+[AGPL-3.0](LICENSE). If you run a changed version for others, you have to share your changes. The typefaces in `web/fonts` are under the SIL Open Font License, and the [networks](crates/tz-face/models) by Google under the Apache License 2.0.
+
+<p align="center">
+  Made with ❤️ by PacifAIst<br><br>
+  <a href="https://whydonate.com/fundraising/support-100-free-open-source-github-repositories"><img src="assets/donate.png" alt="Donate" height="84"></a>
+</p>

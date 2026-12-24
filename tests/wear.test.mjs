@@ -244,28 +244,28 @@ test("all eight backgrounds hide the wall and leave the person", async () => {
   await close(a, b);
 });
 
-/** Looks at every picture that the other person gets, from the first one, and remembers the most wall. */
-const guard = `
+/** Looks at every picture that the other person gets, and remembers the most wall. */
+const watching = `{
   window.leak = 0; window.looked = 0;
-  addEventListener("DOMContentLoaded", () => {
-    const video = document.querySelector("#them");
-    const [width, height] = [68, 90];
-    const pen = Object.assign(document.createElement("canvas"), { width, height }).getContext("2d", { willReadFrequently: true });
-    const look = () => {
-      pen.drawImage(video, 0, 0, width, height);
-      const { data } = pen.getImageData(0, 0, width, height);
-      let count = 0;
-      for (let at = 0; at < data.length; at += 4) if (data[at + 1] > 180 && data[at] < 110 && data[at + 2] < 110) count++;
-      window.leak = Math.max(window.leak, count / (width * height));
-      window.looked++;
-      video.requestVideoFrameCallback(look);
-    };
+  const video = document.querySelector("#them");
+  const [width, height] = [68, 90];
+  const pen = Object.assign(document.createElement("canvas"), { width, height }).getContext("2d", { willReadFrequently: true });
+  const look = () => {
+    pen.drawImage(video, 0, 0, width, height);
+    const { data } = pen.getImageData(0, 0, width, height);
+    let count = 0;
+    for (let at = 0; at < data.length; at += 4) if (data[at + 1] > 180 && data[at] < 110 && data[at + 2] < 110) count++;
+    window.leak = Math.max(window.leak, count / (width * height));
+    window.looked++;
     video.requestVideoFrameCallback(look);
-  });`;
+  };
+  video.requestVideoFrameCallback(look);
+}`;
+/** The same, from the very first picture. */
+const guard = `addEventListener("DOMContentLoaded", () => ${watching});`;
 const leaked = async (page, what) => {
-  const { leak, looked } = await page.evaluate(() => ({ leak: window.leak, looked: window.looked }));
+  const leak = await page.evaluate(() => window.leak);
   assert.ok(leak < 0.004, `${what}: ${(leak * 100).toFixed(1)} % of a picture was wall`);
-  return looked;
 };
 
 test("with a background on, nobody ever sees the room", async () => {
@@ -275,7 +275,8 @@ test("with a background on, nobody ever sees the room", async () => {
   const { b } = await meet(a, (link) => person(browser, link, { before: `(${spy})(); ${guard}` }));
   await flowing(b);
   assert.equal(await a.getAttribute("#place-2", "aria-pressed"), "true");
-  assert.ok((await leaked(b, "from the start")) > 10);
+  await b.waitForFunction(() => window.looked > 20);
+  await leaked(b, "from the start");
   // Another background, something to wear, and the camera off and on.
   await openPlaces(a);
   await a.click("#place-6");
@@ -323,6 +324,33 @@ test("a background that breaks switches the camera off", async () => {
   await b.waitForSelector("#them-dark", { state: "hidden" });
   await wait(b, "wall", "the real room", ({ share }) => share > 0.2);
   assert.equal(await a.textContent("#call-note"), "");
+  await close(a, b);
+});
+
+test("when a phone takes the graphics card away, everything comes back", async () => {
+  // Every context that the page makes, so that the test can take them away.
+  const contexts = `window.contexts = []; { const get = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (...all) { const made = get.apply(this, all); if (all[0] === "webgl2" && made && !contexts.includes(made)) contexts.push(made); return made; }; }`;
+  const a = await model({ large: 0.7, y: 0.15 }, contexts);
+  const { b } = await meet(a, (link) => person(browser, link, { before: `(${spy})();` }));
+  await openPlaces(a);
+  await a.click("#place-5");
+  await openCloset(a);
+  await a.click(`#wear-${HAT}`);
+  await hatIsOn(b);
+  await wait(b, "wall", "the wall is hidden", ({ share }) => share < 0.004);
+  await b.evaluate(watching);
+  await a.evaluate(() => window.contexts.at(-1).getExtension("WEBGL_lose_context").loseContext());
+  await a.waitForFunction((count) => window.contexts.length > count, await a.evaluate(() => window.contexts.length - 1));
+  await a.waitForTimeout(1_500);
+  await flowing(b);
+  await hatIsOn(b, "the hat is back");
+  await leaked(b, "while everything was made again");
+  assert.equal(await a.getAttribute("#place-5", "aria-pressed"), "true");
+  // A second time in a row means that it doesn't work here.
+  await a.evaluate(() => window.contexts.at(-1).getExtension("WEBGL_lose_context").loseContext());
+  await b.waitForSelector("#them-dark", { state: "visible" });
+  await leaked(b, "after the second time");
   await close(a, b);
 });
 

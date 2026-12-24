@@ -2,6 +2,7 @@
 
 use crate::dom::{by_id, page, set, set_text};
 use crate::media::Problem;
+use crate::phone;
 
 /// Why there is no call.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -28,6 +29,8 @@ pub enum Reason {
 
 /// A button: its words, and what it does.
 type Button = (&'static str, &'static str);
+/// The title, the text, and one or two buttons.
+type Words = (&'static str, &'static str, Button, Option<Button>);
 
 const AGAIN: Button = ("Meet again", "again");
 const RETRY: Button = ("Try again", "again");
@@ -35,7 +38,36 @@ const START: Button = ("Start a call", "start");
 const HOME: Button = ("Back to the start", "home");
 
 impl Reason {
-    fn words(self) -> (&'static str, &'static str, Button, Option<Button>) {
+    /// What is different in the Android app.
+    fn words_in_app(self) -> Option<Words> {
+        Some(match self {
+            Self::Newer => (
+                "This link needs a newer tailzap.",
+                "Update the app, then open the link again.",
+                HOME,
+                None,
+            ),
+            Self::NoServer => (
+                "tailzap can’t reach its server.",
+                "Check your internet connection, then try again.",
+                RETRY,
+                Some(("Change the server", "server")),
+            ),
+            Self::NoCamera(Problem::Blocked, only_sound) => (
+                if only_sound {
+                    "tailzap can’t hear you yet."
+                } else {
+                    "tailzap can’t see you yet."
+                },
+                "Android doesn’t let tailzap use the microphone or the camera. Allow them under “Permissions”, then try again.",
+                ("Open the settings", "permissions"),
+                Some(RETRY),
+            ),
+            _ => return None,
+        })
+    }
+
+    fn words(self) -> Words {
         match self {
             Self::Ended => (
                 "Call ended.",
@@ -132,7 +164,8 @@ impl Reason {
     }
 
     pub fn show(self) {
-        let (title, text, first, second) = self.words();
+        let app = phone::is_app().then(|| self.words_in_app()).flatten();
+        let (title, text, first, second) = app.unwrap_or_else(|| self.words());
         set_text("over-title", title);
         set_text("over-text", text);
         for (id, button) in [("over-first", Some(first)), ("over-second", second)] {
@@ -146,10 +179,7 @@ impl Reason {
     }
 }
 
-fn camera_words(
-    problem: Problem,
-    only_sound: bool,
-) -> (&'static str, &'static str, Button, Option<Button>) {
+fn camera_words(problem: Problem, only_sound: bool) -> Words {
     let (title, text) = match problem {
         Problem::Blocked if only_sound => (
             "tailzap can’t hear you yet.",

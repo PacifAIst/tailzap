@@ -35,12 +35,14 @@ pub enum News {
     Face(bool),
     /// The tracker did not load, or it crashed.
     Broken,
+    /// The browser has taken the graphics card away, as phones do with pages in the background.
+    Lost,
 }
 
 /// Changes the own picture.
 pub struct Mirror {
     glass: Rc<Glass>,
-    _listeners: [Listener; 2],
+    _listeners: [Listener; 3],
 }
 
 struct Glass {
@@ -102,6 +104,10 @@ impl Mirror {
         // Like a camera, and not like a drawing.
         Reflect::set(&dressed, &"contentHint".into(), &"motion".into())?;
 
+        let lost = events.clone();
+        let lost = Listener::new(&canvas, "webglcontextlost", move |_| {
+            lost.send(Event::Mirror(News::Lost));
+        });
         let (face, whole) = (scissors()?, scissors()?);
         let glass = Rc::new_cyclic(|this| Glass {
             this: this.clone(),
@@ -128,6 +134,7 @@ impl Mirror {
             Listener::new(&worker, "error", move |_| {
                 broken.send(Event::Mirror(News::Broken));
             }),
+            lost,
         ];
         Ok(Self {
             glass,
@@ -164,6 +171,11 @@ impl Mirror {
 
     pub fn wears_something(&self) -> bool {
         !self.glass.worn.borrow().is_empty()
+    }
+
+    /// Everything that is worn.
+    pub fn outfit(&self) -> Vec<Item> {
+        self.glass.worn.borrow().clone()
     }
 
     pub fn undress(&self) {
@@ -405,7 +417,7 @@ impl Glass {
                 t: short(now() / 1_000.0),
             },
         );
-        if drawn.is_ok() && !std::mem::replace(&mut work.shown, true) {
+        if drawn.is_ok_and(|drawn| drawn) && !std::mem::replace(&mut work.shown, true) {
             self.events.send(Event::Mirror(News::Dressed));
         }
         let faceless = match (seen, work.faceless) {

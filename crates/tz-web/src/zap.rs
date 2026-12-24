@@ -6,6 +6,7 @@ use wasm_bindgen_futures::spawn_local;
 use web_sys::Element;
 
 use crate::dom::{by_id, document, has, page, set, sleep, window};
+use crate::phone;
 use crate::sound::{Speaker, ZAP};
 
 /// How long it takes to recharge.
@@ -27,6 +28,9 @@ pub fn strike(speaker: Option<&Speaker>) {
     }
     TURN.set(!TURN.get());
     page("struck", if TURN.get() { "1" } else { "0" });
+    if phone::is_app() {
+        return phone::zap();
+    }
     let navigator = window().navigator();
     if has(&navigator, "vibrate") {
         let beats =

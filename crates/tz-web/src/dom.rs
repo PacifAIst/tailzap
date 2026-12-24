@@ -87,10 +87,14 @@ pub fn is_open(id: &str) -> bool {
     by_id::<HtmlDialogElement>(id).open()
 }
 
-pub fn close_dialogs() {
-    for id in ["direct", "settings", "safety", "about", "paste"] {
+/// Closes the open one. Returns whether there was one.
+pub fn close_dialogs() -> bool {
+    let ids = ["direct", "settings", "safety", "about", "paste"];
+    let any = ids.iter().any(|id| is_open(id));
+    for id in ids {
         by_id::<HtmlDialogElement>(id).close();
     }
+    any
 }
 
 /// Listens to something until this is dropped.

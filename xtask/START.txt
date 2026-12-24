@@ -7,3 +7,5 @@ tailzap, ready to go online. You need Node.js (nodejs.org) and a free Cloudflare
    Your browser asks you to sign in to Cloudflare. At the end, the terminal shows the address.
 
 Phones only allow the camera on https, so use the address from step 3 for them.
+
+The Android app asks for a server when it starts for the first time. Give it the address from step 3.

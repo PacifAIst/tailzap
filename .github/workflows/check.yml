@@ -16,7 +16,7 @@ jobs:
       - run: rustup toolchain install
       - run: cargo fmt --all --check
       - run: cargo clippy --workspace --exclude tz-signal --all-targets -- -D warnings
-      - run: cargo clippy --target wasm32-unknown-unknown -p tz-web -p tz-cipher -p tz-face -p tz-signal -- -D warnings
+      - run: cargo clippy --target wasm32-unknown-unknown -p tz-web -p tz-cipher -p tz-face -p tz-voice -p tz-signal -- -D warnings
       - run: cargo test --workspace --exclude tz-signal
       - run: pip install kyber-py cryptography pynacl && python vectors/check.py
 
@@ -32,3 +32,41 @@ jobs:
       # Root, because the network tests build routers and cables.
       - run: sudo --preserve-env=PATH npm test
         working-directory: tests
+
+  # The Android app, on a real Android 16. Its WebView may be too old for calls, and then the page says so.
+  app:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - run: rustup toolchain install
+      - run: cargo xtask web
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-36' 'build-tools;36.0.0' > /dev/null
+      - run: android/build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apk
+          path: android/out/*.apk
+      - name: Let the emulator use KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 36
+          target: google_apis
+          arch: x86_64
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back emulated -camera-front emulated
+          disable-animations: true
+          script: android/test/start.sh
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-screens
+          path: android/out/*.png
+          if-no-files-found: ignore

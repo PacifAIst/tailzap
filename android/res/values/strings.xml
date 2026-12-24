@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="name">tailzap</string>
+    <!-- The server that the app starts with. If it is empty, the app asks. build.sh can put yours here. -->
+    <string name="server" translatable="false"></string>
+
+    <string name="calls">Calls</string>
+    <string name="in_a_call">You are in a call</string>
+    <string name="waiting">Waiting for the other person</string>
+    <string name="go_back">Tap to go back to it.</string>
+    <string name="hang_up">Hang up</string>
+
+    <string name="they_came">They are here. Go back to tailzap.</string>
+    <string name="zapped">ZAP! They want you back</string>
+
+    <string name="no_browser">tailzap needs “Android System WebView”. Please switch it on or update it, then try again.</string>
+    <string name="no_link">There is no tailzap link in this.</string>
+    <string name="no_app">No app here can open this.</string>
+</resources>

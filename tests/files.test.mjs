@@ -1,7 +1,7 @@
 // Files between two browser windows.
 import assert from "node:assert/strict";
 import { createHash, randomBytes } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { after, before, test } from "node:test";
 import { serve } from "./server.mjs";
 import { flowing, launch, meet, person, spy, until } from "./browser.mjs";
@@ -209,7 +209,11 @@ test("the Android app saves files, shares links and stays awake", async () => {
       share: (text) => window.told.shared.push(text),
       copy: () => {},
       open: () => false,
-      inCall: (on) => window.told.calls.push(on),
+      server: () => "tailzap.test",
+      useServer: () => false,
+      zap: () => (window.told.zaps = (window.told.zaps ?? 0) + 1),
+      shrink: () => (window.told.small = (window.told.small ?? 0) + 1),
+      busy: (how) => window.told.calls.push(how),
       begin: (name, size) => ((window.told.files[name] = { size, parts: "", done: false }), 7),
       write: (id, text) => ((Object.values(window.told.files).at(-1).parts += atob(text)), id === 7),
       end: () => (Object.values(window.told.files).at(-1).done = true),
@@ -220,7 +224,7 @@ test("the Android app saves files, shares links and stays awake", async () => {
   await a.click("[data-do=direct-ok]");
   await a.waitForFunction(() => document.querySelector("#link").value.includes("#"));
   const b = await open(await a.inputValue("#link"), `(${spy})(); (${app})();`);
-  assert.equal(await b.evaluate(() => document.body.dataset.app), "yes");
+  await b.waitForSelector("[data-app=yes]");
   await b.click("[data-do=join]");
   await Promise.all([until(a, "call"), until(b, "call")]);
   const content = randomBytes(1_000_001);
@@ -233,17 +237,113 @@ test("the Android app saves files, shares links and stays awake", async () => {
   assert.equal(saved.size, content.length);
   assert.equal(digest(Buffer.from(saved.parts, "latin1")), digest(content));
   assert.match(await b.textContent("#talk"), /Saved in your downloads/);
-  assert.equal((await b.evaluate(() => window.told.calls)).at(-1), true);
-  await b.click("#chat [data-do=chat]");
+  assert.deepEqual([...new Set(await b.evaluate(() => window.told.calls))], [0, 1, 2], "first it waits, then it is in a call");
+  // The phone buzzes by itself, also when the app is in the background.
+  await a.click("#chat [data-do=chat]");
+  await a.click("#zap");
+  await b.waitForFunction(() => window.told.zaps === 1);
+  // Android's back button closes one thing after the other. The call only gets smaller.
+  const back = () => b.evaluate(() => void dispatchEvent(new Event("tailzap-back")));
+  await b.click("#lock");
+  await back();
+  await b.waitForSelector("#safety", { state: "hidden" });
+  assert.ok(await b.isVisible("#chat"));
+  await back();
+  await b.waitForSelector("#chat", { state: "hidden" });
+  await b.click("#splash");
+  await back();
+  await b.waitForSelector("#tray", { state: "hidden" });
+  assert.equal(await b.evaluate(() => window.told.small), undefined);
+  await back();
+  await b.waitForFunction(() => window.told.small === 1);
+  assert.equal(await b.evaluate(() => document.body.dataset.stage), "call");
   await b.click("#end");
   await until(b, "over");
-  assert.equal((await b.evaluate(() => window.told.calls)).at(-1), false);
+  assert.equal((await b.evaluate(() => window.told.calls)).at(-1), 0);
   // A link of its own.
-  await b.click("#over-second");
+  await back();
+  await until(b, "home");
   await b.click("[data-do=start]");
   if (await b.isVisible("#direct")) await b.click("[data-do=direct-ok]");
   await b.click("#share");
   const [shared] = await b.evaluate(() => window.told.shared);
   assert.equal(shared, await b.inputValue("#link"));
   await close(a, b);
+});
+
+test("the Android app asks for a server first, and for links", async () => {
+  const app = () => {
+    window.typed = [];
+    window.tailzapApp = {
+      server: () => "",
+      useServer: (text) => (window.typed.push(text), text.includes(".")),
+      open: (link) => (window.typed.push(link), link.includes("#")),
+      busy: () => {},
+    };
+  };
+  const a = await open(undefined, `(${spy})(); (${app})();`);
+  await until(a, "server");
+  assert.equal(await a.isVisible("#server-back"), false);
+  await a.fill("#server-name", "nothing");
+  await a.press("#server-name", "Enter");
+  await a.waitForFunction(() => document.querySelector("#server-problem").textContent.startsWith("This is not an address"));
+  await a.fill("#server-name", " calls.example.org ");
+  await a.click("#server-form button");
+  await a.waitForFunction(() => document.querySelector("#server-problem").textContent === "");
+  await a.click("#server [data-do=paste]");
+  await a.fill("#paste-text", "hello");
+  await a.click("[data-do=paste-open]");
+  await a.waitForFunction(() => document.querySelector("#paste-problem").textContent !== "");
+  await a.fill("#paste-text", " https://calls.example.org/#secret ");
+  await a.click("[data-do=paste-open]");
+  assert.deepEqual(await a.evaluate(() => window.typed), ["nothing", "calls.example.org", "hello", "https://calls.example.org/#secret"]);
+  assert.deepEqual(a.problems, []);
+  await close(a);
+});
+
+test("the app brings its own page, and only the handshake goes to the server", async () => {
+  // This server has no page at all. As in the app, every file comes from this side.
+  const bare = await serve();
+  const headers = {};
+  for (const line of readFileSync(new URL("../dist/_headers", import.meta.url), "utf8").split("\n")) {
+    const [, name, value] = /^ +([^:]+): (.*)$/.exec(line) ?? [];
+    if (name) headers[name] = value;
+  }
+  const kinds = { html: "text/html", js: "text/javascript", css: "text/css", wasm: "application/wasm", svg: "image/svg+xml" };
+  const foreign = [];
+  const files = async (route) => {
+    const { origin, pathname } = new URL(route.request().url());
+    const name = pathname === "/" ? "index.html" : pathname.slice(1);
+    const file = new URL(`../dist/${name}`, import.meta.url);
+    if (origin !== bare.url.origin) foreign.push(route.request().url());
+    if (origin !== bare.url.origin || !existsSync(file)) return route.abort();
+    const contentType = kinds[name.split(".").at(-1)] ?? "application/octet-stream";
+    return route.fulfill({ body: readFileSync(file), headers: { ...headers, "Content-Type": contentType } });
+  };
+  const enter = async (link) => {
+    const context = await browser.newContext({
+      // Pages from somewhere else need the last one to talk to a server on this computer. On the internet, they don't.
+      permissions: ["camera", "microphone", "local-network-access"],
+      hasTouch: true,
+      viewport: { width: 390, height: 844 },
+    });
+    await context.route("**/*", files);
+    const page = await context.newPage();
+    page.problems = [];
+    page.on("pageerror", (error) => page.problems.push(String(error)));
+    await page.addInitScript(spy);
+    await page.goto(String(link ?? bare.url));
+    return page;
+  };
+  const a = await enter();
+  const { b } = await meet(a, enter);
+  await flowing(a, b);
+  // The parts that load later: another worker and its network. (Tests can't answer for the sound thread.)
+  await a.click("#place");
+  await a.waitForFunction(() => document.querySelector("#places-note").textContent.startsWith("Your real room"));
+  await a.click("#place-1");
+  await flowing(b);
+  assert.deepEqual([...a.problems, ...b.problems, ...foreign], []);
+  await close(a, b);
+  await bare.stop();
 });

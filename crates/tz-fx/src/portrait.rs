@@ -136,12 +136,17 @@ impl Portrait {
         Ok(())
     }
 
-    /// Draws a kept picture.
+    /// Draws a kept picture. Returns whether there is a new one now.
     ///
     /// # Errors
     ///
     /// Fails if the graphics card has no memory left.
-    pub fn draw(&mut self, number: usize, change: &Change) -> Result<(), JsValue> {
+    pub fn draw(&mut self, number: usize, change: &Change) -> Result<bool, JsValue> {
+        // While a backdrop comes or goes, some pictures still belong to the time before. Nobody should
+        // see a room that is hidden now, so they are left out.
+        if self.scenery.is_some() != change.mask.is_some() {
+            return Ok(false);
+        }
         let kept = &self.kept[number % Self::WAITING];
         let (wide, high) = (kept.wide, kept.high);
         if (self.canvas.width(), self.canvas.height()) != (wide, high) {
@@ -171,6 +176,6 @@ impl Portrait {
             self.painter
                 .paint(&Pose::lens(half), 0.0, &dress(change.items, head, change.t))?;
         }
-        Ok(())
+        Ok(true)
     }
 }

@@ -108,8 +108,8 @@ proof_A  = Expand(root_n+1, "tailzap v1 proof a", T ‖ nonce, 32)
   or a frame.
 - If a proof is wrong, all keys are erased and the call ends. There is no second try with less security.
 - An X25519 result of zero and an invalid ML-KEM key are refused.
-- A starts a round when its key is 120 s old. A key that is 180 s old no longer encrypts sound, picture or
-  messages, only key rounds.
+- A starts a round when its key is 120 s old. A key that is 180 s old no longer encrypts sound, picture,
+  messages or files, only key rounds.
 - After a switch, the old key opens late frames for 10 s. Then it is erased.
 - From round 1 on, key messages are sealed like frames, in the stream `round`.
 
@@ -120,27 +120,54 @@ proof_A  = Expand(root_n+1, "tailzap v1 proof a", T ‖ nonce, 32)
 ```
 
 - The cipher is ChaCha20-Poly1305 with the key `Expand(root_n, "tailzap v1 frame", direction ‖ " " ‖ stream, 32)`.
-- The streams are `audio`, `video`, `data` and `round`. Each has its own counter, which starts at 0.
+- The streams are `audio`, `video`, `data`, `file` and `round`. Each has its own counter, which starts at 0.
 - The nonce is eight zero bytes and the counter.
 - The clear bytes can be read, but not changed: they are the associated data.
 - The receiver keeps a window of 1,024 counters per stream and refuses a frame that it has seen before.
 
-There are no clear bytes in Opus sound, VP9 pictures and messages. Browsers cut VP8 frames into packets by
+There are no clear bytes in Opus sound, VP9 pictures, messages and files. Browsers cut VP8 frames into packets by
 looking at their first bytes, so 10 bytes of a VP8 key frame and 3 bytes of the others stay readable. They
 tell the kind of frame and the size of the picture.
 
-## 6. The data channel
+**Sizes.** Normally a loud moment gives larger sound packets than a quiet one, and a number outside of the
+encryption, the RTP header extension `ssrc-audio-level`, says how loud it is. Whole phrases have been guessed
+from that. So each side changes the SDP that it has received before it uses it: it adds `cbr=1` to the
+settings of Opus, which makes all packets the same size, and removes that extension. The page then weighs the
+packets once a second, and says in the safety window whether the browser really does it. The size of a picture
+still tells how much of it moves.
 
-The first byte is 0 for a key message and 1 for a sealed message. A message starts with its kind:
+## 6. The data channels
+
+Both sides open the same two channels, so nobody has to announce them.
+
+**Channel 0, `tailzap`.** The first byte is 0 for a key message and 1 for a sealed message (stream `data`). A
+message starts with its kind:
 
 | Kind | Content |
 |---|---|
 | 1 | Goodbye |
-| 2 | Text in UTF-8 |
-| 3 | One byte: 1 if the microphone is on, plus 2 if the camera is on |
+| 2 | Text in UTF-8, 8,000 bytes at most |
+| 3 | One byte: 1 if the microphone is on, plus 2 if the camera is on. Every second, and after every change |
 | 4 | One byte: the number of a splash, 0 to 7 |
+| 5 | A zap. The receiver ignores it if the last one is less than 7 s old |
+| 6 | A file is offered: `id 4 ‖ size 8 ‖ name in UTF-8` |
+| 7 | The receiver wants it: `id 4 ‖ from 8`. Everything from that place on, 0 for all of it |
+| 8 | The receiver has everything before a place: `id 4 ‖ upto 8` |
+| 9 | No, or not any more: `id 4`. Both sides can say this |
 
 Unknown kinds are ignored, so that newer versions can add some.
+
+**Channel 1, `files`.** Every message is one sealed piece of a file (stream `file`): `id 4 ‖ at 8 ‖ bytes`, with
+32,768 bytes at most.
+
+- Files of A have even numbers, files of B odd ones. A file has 1 GiB at most.
+- No piece leaves before the other side has said that it wants the file.
+- The receiver only takes the piece that comes next. If one is missing, it asks for the rest from there. If
+  nothing has come for a second, it asks again.
+- The sender is never more than 2 MiB ahead of what the receiver has confirmed.
+- A file that has arrived completely is the same as the one that was sent, because every piece is
+  authenticated and has to be in its place.
+- Names are cleaned by the receiver: no folders, no invisible characters, and none that turn the text around.
 
 ## 7. The security code
 
@@ -156,10 +183,14 @@ before B answers, and reveals it only afterwards. The page stops after 8 failed 
 
 ## 8. What this does not protect
 
-- **The page itself.** Whoever serves the page could serve a changed one. If that worries you, host your own.
+- **The page itself.** Whoever serves the page could serve a changed one. If that worries you, host your own, or
+  use the Android app, which has the whole page inside.
 - **A lost link.** Until the first key round is complete, whoever holds the link can be the second person. The
   security code shows that, a call without comparing it does not.
 - **Who calls whom.** The server sees two IP addresses in the same room. Without "Relay only", each side also
   learns the other one's address.
+- **How much is sent.** Someone who watches the network sees when a call takes place, and about how large a
+  picture or a file is.
+- **What the other person does.** They can record the call and keep your files, like in any other call.
 - **Erasing.** Keys are overwritten when they are no longer needed, but a browser may have moved copies around
   in memory.

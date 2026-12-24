@@ -1,14 +1,14 @@
 # tailzap: build plan
 
-**Status, 24 December 2026: steps 1 to 7 are built and tested on computers. Next come real phones and the first deploy (step 8).**
+**Status, 24 December 2026: steps 1 to 10 are built and tested on computers. The Android app is built, but has not run on a phone yet. Next come real phones and the first deploy (step 8).**
 
-A mini TikTok for two: one-to-one video chat in the browser, with 3D splashes and face effects. A opens the page and shares a link or QR code. B opens it and the video connects directly between them. There is nothing to install and no account. On top of WebRTC's own encryption we add a post-quantum layer whose keys change every 2 minutes.
+A mini TikTok for two: one-to-one video chat in the browser and as an Android app, with 3D splashes, face effects, backgrounds, voices and files. A opens the page and shares a link or QR code. B opens it and the video connects directly between them. In the browser there is nothing to install, and nobody needs an account. On top of WebRTC's own encryption we add a post-quantum layer whose keys change every 2 minutes.
 
 ## 1. Decisions
 
 | Topic | Decision |
 |---|---|
-| Language | Rust everywhere, including the face tracker. The only JavaScript is the generated loader and tiny worker start files |
+| Language | Rust everywhere, including the face tracker and the voices. The only JavaScript is the generated loader and tiny start files. The Android window is about 1,000 lines of Java |
 | Connection | Direct, using STUN (`stun.cloudflare.com:3478`) |
 | TURN | Optional and empty by default. Anyone can fill in their own server |
 | Key exchange | X25519 + ML-KEM-1024, mixed with the secret in the link |
@@ -17,7 +17,12 @@ A mini TikTok for two: one-to-one video chat in the browser, with 3D splashes an
 | TLS | 1.3 only for the page and the handshake |
 | Handshake | One Cloudflare Worker with one Durable Object per room, on the free plan |
 | Splashes | Both browsers draw them. Only the splash number is sent |
-| Face effects | Drawn on the speaker's own camera picture before it is encrypted |
+| Face effects and backgrounds | Drawn on the speaker's own camera picture before it is encrypted. With a background on, the real room never leaves the device |
+| Voices | Made in the browser's sound thread, before the sound is encrypted |
+| Files | Up to 1 GB, over a channel of their own, sealed piece by piece, only after a yes |
+| Sound packets | All the same size, so that nobody can guess words from their length |
+| Android app | A window around the same page. All files of the page are inside the app |
+| Donations | A button on the first and the last page, in the safety window and in the README |
 | Starting point | The key pump from PostQPN (`docs/PROTOCOL.md`, sections 4, 9 and 10), rewritten in Rust |
 | Licence | AGPL-3.0-only |
 
@@ -64,7 +69,7 @@ root_n+1 = HKDF-SHA-512(salt = root_n, key = ss_mlkem | ss_x25519, info = "tailz
 
 - **Audio (Opus) and VP9 video:** every byte is encrypted. VP9 is the first choice.
 - **VP8 as fallback:** the first 10 bytes of key frames and 3 bytes of other frames stay readable. They reveal the frame type and picture size, not the picture.
-- **Data (key rounds, splashes, text):** sealed the same way, with the data key.
+- **Data (key rounds, splashes, text) and files:** sealed the same way, with keys of their own.
 - The code runs in a browser worker through `RTCRtpScriptTransform`: Chrome and Edge 141+, Firefox 117+, Safari 15.4+. Older browsers get an "update your browser" page.
 
 ## 4. Handshake Worker
@@ -119,9 +124,10 @@ One person filling in TURN is normally enough. If the other person's network blo
 **Look**
 
 - The other person fills the screen in vertical format. You are in a small corner window. Tap it to swap.
-- Round buttons on the right: splashes, face effects, mute, flip camera, hang up.
+- Fun is on the right: zap, splashes, things to wear, backgrounds, voices. The call itself is at the bottom: chat, microphone, camera, flip, hang up.
 - Double tap on the video sends hearts.
-- Short text messages float over the video and fade.
+- Messages float over the video and fade. The chat panel keeps them until the call ends, with 150 emoji and files.
+- "Start without video" shows only the logo, which shines when someone speaks.
 - No public rooms and no random matching. Only people with the link can join.
 
 **A) Eight 3D splashes, about 2 seconds each**
@@ -161,17 +167,41 @@ One person filling in TURN is normally enough. If the other person's network blo
 - While you look at another tab, the plain camera picture goes out, because browsers stop drawing in the background.
 - **If phones are too slow:** lower the picture to 540p, then track every second picture and fill in between.
 
+**C) Zap**
+
+The other screen gently shakes for a moment, with a flash, a short sound and a buzz on phones. The button needs 8 seconds to recharge, and the other side counts too. If they look at another tab, its title calls them back. For people who asked their device for less movement, nothing shakes.
+
+**D) Eight backgrounds:** soft blur, under water, beach, Jaén Cathedral, olive groves, snowy mountains, space, party
+
+- Google's small network for this (Apache-2.0, 249 KB) runs in the engine that we already have for faces.
+- The drawings are our own, and parts of them move: waves, snow, stars, lights.
+- The last background is on again in the next call, before the camera is.
+- In a hidden tab, the picture stands still instead of showing the room. If something breaks, the camera goes off and the page says why.
+
+**E) Four voices:** high, deep, robot, echo
+
+If a phone stops the sound thread, the own voice comes back after a few seconds, and the page says so. A voice is for fun: it doesn't hide who you are.
+
+**F) Android app**
+
+- Android 10 and newer. The window takes every file of the page from inside the app and refuses everything else. Only the handshake goes to the server.
+- The address of the server can be built in. Otherwise the app asks for it once, or takes it from the first link.
+- A call goes on while the person looks at another app, in a small picture in the corner. Closing that picture hangs up.
+- Google Play doesn't like links to donation pages outside of its own payments. For the store, a version without the button may be necessary.
+
 ## 8. Repository
 
 ```
 crates/tz-crypto   the protocol: keys, rounds, frames. No network, no clock
 crates/tz-cipher   the browser worker that holds the keys
 crates/tz-web      the page: camera, WebRTC, QR, pop-up, settings, sounds
-crates/tz-fx       3D drawing with WebGL2: splashes and things to wear
+crates/tz-fx       drawing with WebGL2: splashes, things to wear, backgrounds
 crates/tz-signal   Cloudflare Worker and room
 crates/tz-wire     what these parts say to each other
-crates/tz-face     face tracking, in a browser worker of its own
-web/               index.html, tailzap.css, icon, fonts
+crates/tz-face     looks at the camera picture, in a browser worker of its own
+crates/tz-voice    the four voices
+web/               index.html, tailzap.css, icon, fonts, backgrounds
+android/           the Android app
 xtask/             the build
 vectors/           test values, and a second implementation in Python
 tests/             whole calls in real browsers and between separate networks
@@ -191,8 +221,10 @@ Main crates: `libcrux-ml-kem` 0.0.13 (its core code is formally verified), `x255
 | 6 | Look, 8 splashes, floating text | Both screens show the same splash. 50 splashes in a row don't freeze the call | Done |
 | 7 | 12 face effects | Items stay in place when the head turns. At least 24 pictures per second on a mid-range phone | Built. Items stay in place. The speed on phones is still to be measured |
 | 8 | Phones, page hardening, README, SECURITY.md, deploy | Works on iPhone Safari and Android Chrome. VP9 battery use is measured against VP8 | Open: phones, first deploy, battery |
+| 9 | Start without video, zap, backgrounds, voices, chat panel, files | With a background on, no picture ever shows the room. Files arrive exactly as they were. Every voice has the right pitch on the other side | Done |
+| 10 | Android app | Installs and starts on Android 10 and 16, and holds a call with a browser | Built and signed. Still to be tried on a phone |
 
-Later: file transfer, screen sharing, more effects, saving a short clip if both people agree.
+Later: screen sharing, more effects, saving a short clip if both people agree.
 
 ## 10. Small things that will bite
 
@@ -214,7 +246,7 @@ On one Linux server without a graphics card, 24 December 2026. Chromium 159 with
 
 | Test | Result |
 |---|---|
-| Call of 31 minutes | 16 keys, 37,186 frames each way, no freeze, nothing lost, memory stays at 3 MB |
+| Call of 31 minutes with a changed voice, a file of 5 MB and a zap every 5 minutes | 16 keys, 37,200 frames each way, no freeze, nothing lost, all files the same |
 | Two homes behind routers, STUN only | Connected 0.4 s after the second person joins |
 | Wi-Fi to mobile data in the middle of a call | Picture back after 5.6 to 6.2 s, same security code |
 | Router unplugged and plugged in again | Picture back 1.3 to 7.1 s after plugging in |
@@ -223,7 +255,7 @@ On one Linux server without a graphics card, 24 December 2026. Chromium 159 with
 | Firefox 162 with Chromium 159, both ways round | Works, VP9, same code, DTLS 1.3 |
 | Browser that skips the decryption | Gets every frame, shows none |
 | Recorded call, recomputed in Python from the protocol text | Same bytes |
-| Size of the page's programs | 300 KB compressed. The face tracker adds 1.3 MB, but only when someone wants it |
+| Size of the page and its programs | 380 KB compressed. Backgrounds add 260 KB, things to wear 1.4 MB and voices 16 KB, each only when someone wants it |
 
 Things to wear, on a made-up 3D head whose true position is known:
 
@@ -237,4 +269,34 @@ Things to wear, on a made-up 3D head whose true position is known:
 | Firefox and Chromium | Both work |
 | Call of 12 minutes with a change of clothes every 10 seconds | No freeze, and memory does not grow |
 
-Not tested yet: Safari, real phones, real cameras and faces, and a live address on Cloudflare.
+Backgrounds, with portraits of people who don't exist, in front of a wall in a colour that nothing else has:
+
+| Test | Result |
+|---|---|
+| The network, compared with Google's own engine | Same to 6 digits |
+| All 8 backgrounds | Hide the wall, and leave the face as it is |
+| Every single picture that the other side gets: from the first one, while backgrounds, hats and the camera change, in a hidden tab, and in the next call | Never any wall |
+| The network doesn't load, the worker crashes, the graphics card is taken away | The camera goes off or everything is made again. Never any wall |
+| Time per picture in a worker, on this server's processor | 10 ms, and 14 ms together with something to wear |
+
+Files, sound and the rest:
+
+| Test | Result |
+|---|---|
+| File of 900 MB during a call | 70 s on one computer, same content, the call goes on at 30 pictures per second, the page uses less than 400 MB of memory |
+| The same across a change of keys | Same content |
+| One piece in 12 gets lost | Same content |
+| Voices, measured on the other side with a voice of 180 Hz | High 284 Hz, deep 126 Hz, robot 100 Hz, echo goes on in the pauses |
+| Sound packets while someone speaks and is silent | 182 bytes each in Chromium, 103 in Firefox, always the same |
+| Zaps from someone who plays with the clock | The other side ignores them |
+| Everything new between Firefox 162 and Chromium 159 | Works. This server has no sound card, so Firefox stops the changed voice here, and the page goes back to the own one |
+
+Android app:
+
+| Test | Result |
+|---|---|
+| Links, addresses and files of the page | 186 checks on a computer |
+| The page with files from inside, and a server that only does the handshake | Works, in Chromium |
+| The package | 2.1 MB, signed. The manifest asks for the camera, the microphone and nothing private |
+
+Not tested yet: Safari, real phones, the Android app on a phone, real cameras and faces, and a live address on Cloudflare.

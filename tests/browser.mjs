@@ -33,9 +33,10 @@ export async function launch(more = [], executablePath = findChromium()) {
 }
 
 /** Opens a page as a new person, and collects everything that goes wrong in it. */
-export async function person(browser, url, { size = { width: 390, height: 844 }, touch = true, calm = false, before } = {}) {
+export async function person(browser, url, { size = { width: 390, height: 844 }, scale = 1, touch = true, calm = false, before } = {}) {
   const context = await browser.newContext({
     viewport: size,
+    deviceScaleFactor: scale,
     hasTouch: touch,
     reducedMotion: calm ? "reduce" : "no-preference",
     permissions: ["camera", "microphone", "clipboard-read", "clipboard-write"],

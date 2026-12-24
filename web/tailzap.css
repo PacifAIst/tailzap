@@ -14,8 +14,9 @@
   --give: #1f8a57;
   --pop: "Mochiy Pop One", "M PLUS Rounded", system-ui, sans-serif;
   --edge: max(22px, env(safe-area-inset-left));
-  --top: max(18px, env(safe-area-inset-top));
-  --bottom: max(18px, env(safe-area-inset-bottom));
+  /* The bars of the phone. Our app tells how high they are, because Android doesn't always. */
+  --top: max(18px, 8px + max(env(safe-area-inset-top), var(--bar-top, 0px)));
+  --bottom: max(18px, 8px + max(env(safe-area-inset-bottom), var(--bar-bottom, 0px)));
   /* How much of the page a phone's keyboard hides. The page keeps this up to date. */
   --keyboard: 0px;
   --chat: min(58dvh, 520px);
@@ -41,7 +42,7 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 ul, ol { list-style: none; margin: 0; padding: 0; }
 :focus-visible { outline: 3px solid var(--zap); outline-offset: 3px; }
 .icons { position: absolute; width: 0; height: 0; }
-body:not([data-app]) .in-app { display: none !important; }
+body:not([data-app]) .in-app, body[data-app] .in-web { display: none !important; }
 
 /* Buttons */
 .big {
@@ -77,10 +78,11 @@ body:not([data-app]) .in-app { display: none !important; }
 /* Which part shows */
 main > section, .top, .tail, .frame, .deck, #call { display: none; }
 [data-stage="home"] :is(#home, .tail), [data-stage="join"] :is(#join, .tail),
-[data-stage="over"] :is(#over, .tail), [data-stage="old"] :is(#old, .tail),
+[data-stage="over"] :is(#over, .tail), [data-stage="old"] :is(#old, .tail), [data-stage="server"] :is(#server, .tail),
 [data-stage="loading"] .tail,
 [data-stage="invite"] :is(#invite, .frame, .deck), [data-stage="call"] :is(#call, .frame, .deck) { display: block; }
-:is([data-stage="home"], [data-stage="join"], [data-stage="over"]) .top { display: flex; }
+:is([data-stage="home"], [data-stage="join"], [data-stage="over"], [data-stage="server"], [data-stage="old"][data-app]) .top { display: flex; }
+:is([data-stage="server"], [data-stage="old"]) .top .round { display: none; }
 
 /* Home, join and the end of a call: words on the left, the tail below them */
 .top {
@@ -93,11 +95,11 @@ main > section, .top, .tail, .frame, .deck, #call { display: none; }
 .tail .fur, .tail .rings { fill: none; stroke: var(--fur); stroke-width: 70; stroke-linecap: round; }
 .tail .rings { stroke: var(--ring); stroke-linecap: butt; stroke-dasharray: 26 54; stroke-dashoffset: -30; }
 .tail .tip path { fill: var(--zap); stroke: var(--zap); stroke-width: 12; stroke-linejoin: round; }
-:is(#home, #join, #over, #old) {
+:is(#home, #join, #over, #old, #server) {
   position: relative; z-index: 2; min-height: 100dvh; padding: calc(var(--top) + 74px) var(--edge) var(--bottom);
 }
-:is(#home, #join, #over, #old) > p { max-width: 15.5em; margin: 14px 0 22px; font-size: 20px; }
-:is(#home, #join, #over) > .link { display: block; margin-top: 8px; padding-left: 0; }
+:is(#home, #join, #over, #old, #server) > p { max-width: 15.5em; margin: 14px 0 22px; font-size: 20px; }
+:is(#home, #join, #over, #server) > .link { display: block; margin-top: 8px; padding-left: 0; }
 .starts { display: grid; gap: 12px; justify-items: start; }
 .badges { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; max-width: 430px; margin-top: 24px; }
 .badges li { display: flex; align-items: center; gap: 9px; background: var(--deep); border-radius: 16px; padding: 10px 11px; font-weight: 800; font-size: 15px; line-height: 1.25; }
@@ -109,15 +111,15 @@ main > section, .top, .tail, .frame, .deck, #call { display: none; }
   [data-stage="join"] .tail { top: 350px; }
 }
 @media (min-width: 760px) {
-  :is(#home, #join, #over, #old) { padding-left: 9vw; padding-top: max(16vh, 120px); }
-  :is(#home, #join, #over, #old) h1 { max-width: 7.6em; }
+  :is(#home, #join, #over, #old, #server) { padding-left: 9vw; padding-top: max(16vh, 120px); }
+  :is(#home, #join, #over, #old, #server) h1 { max-width: 7.6em; }
   .starts { grid-auto-flow: column; justify-content: start; }
   .top { padding-left: 9vw; padding-right: 4vw; }
   .tail { right: 9vw; height: 88vh; }
 }
 @media (max-height: 560px) and (orientation: landscape) {
   h1 { font-size: 38px; }
-  :is(#home, #join, #over, #old) { padding-top: 74px; }
+  :is(#home, #join, #over, #old, #server) { padding-top: 74px; }
   .starts { grid-auto-flow: column; justify-content: start; }
   .tail { right: 5vw; height: 82dvh; }
 }
@@ -315,7 +317,7 @@ main > section, .top, .tail, .frame, .deck, #call { display: none; }
   .big { padding: 14px 24px; } .big.hollow { padding: 10px 22px 10px 14px; } .badges { margin-top: 16px; }
 }
 /* No room beside the own picture, so the buttons go above it */
-@media (max-height: 790px) and (max-width: 759px) and (orientation: portrait) {
+@media (max-height: 860px) and (max-width: 759px) and (orientation: portrait) {
   [data-stage="invite"] :is(.fun, .bar) { grid-auto-flow: column; gap: 8px; }
   [data-stage="invite"] .deck .round { width: 45px; height: 45px; }
   [data-stage="invite"] .fun .tray { right: 0; top: calc(100% + 8px); }
@@ -345,7 +347,9 @@ main > section, .top, .tail, .frame, .deck, #call { display: none; }
 .sheet { background: #fff; border-radius: 30px 30px 0 0; padding: 20px var(--edge) var(--bottom); max-height: 88dvh; overflow: auto; }
 .sheet .row { display: flex; gap: 10px; margin-top: 14px; }
 .sheet #link { flex: 1; min-width: 0; border: 2px solid #000; border-radius: 99px; padding: 0 18px; background: #fff; text-overflow: ellipsis; }
-.wide { width: 100%; margin-top: 10px; }
+/* Phones can share the link, so nobody needs to see it */
+#share { flex: 1; } #share:not([hidden]) ~ #link { display: none; }
+#share:not([hidden]) ~ #copy { background: none; box-shadow: inset 0 0 0 2px #000; padding: 17px 22px; }
 figure { margin: 16px 0 6px; display: flex; align-items: center; gap: 18px; }
 figcaption { font-size: 17px; line-height: 1.4; }
 #qr { width: 148px; height: 148px; flex: none; }
@@ -393,11 +397,16 @@ dialog .test { align-items: center; margin-top: 14px; }
 .facts strong, .facts span { display: block; } .facts strong { font-weight: 800; line-height: 1.3; } .facts span { font-size: 16px; line-height: 1.4; }
 dialog h2:focus { outline: none; }
 dialog :focus-visible, .sheet :focus-visible { outline-color: var(--field); }
+#server form { display: flex; flex-wrap: wrap; gap: 12px; max-width: 460px; }
+#server input { flex: 1 1 220px; min-width: 0; height: 58px; border: 0; border-radius: 99px; padding: 0 22px; background: #fff; color: #000; }
+#server .problem { color: var(--zap); margin: 14px 0 0; }
+.served { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: 17px; } .served b { overflow-wrap: anywhere; }
 .noscript { position: relative; z-index: 9; padding: 22px; }
 
 /* A tiny window, as when the app shrinks to a picture in the corner: only the other person */
 @media (max-width: 240px) {
-  .deck, #call, .chat, .me, dialog { display: none !important; }
+  .deck, #call, .chat, .me, .top, .tail, dialog, main :is(p, button, ul, form, .got, .sheet) { display: none !important; }
+  main > section { padding: 14px; } main h1 { font-size: 20px !important; }
 }
 
 @media (prefers-reduced-motion: reduce) {

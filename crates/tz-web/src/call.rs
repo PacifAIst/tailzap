@@ -40,8 +40,8 @@ pub struct Route {
     pub dtls: String,
     /// The size of the picture that this side sends, and how many leave per second.
     pub sent: Option<[f64; 3]>,
-    /// Whether all packets of the own sound have the same size, see [`quiet`].
-    pub steady: bool,
+    /// Whether all packets of the own sound have the same size, if that is known. See [`quiet`].
+    pub steady: Option<bool>,
 }
 
 /// The browser says so when less than this many bytes of files wait to leave.
@@ -63,7 +63,35 @@ pub struct Call {
     /// How many bytes have arrived, and when the last ones did.
     received: f64,
     heard: f64,
+    scales: Scales,
     listeners: Vec<Listener>,
+}
+
+/// Weighs the packets of the own sound, once a second.
+#[derive(Default)]
+struct Scales {
+    packets: f64,
+    bytes: f64,
+    /// How many seconds there were, and in how many of them all packets had the same size.
+    seconds: u32,
+    same: u32,
+}
+
+impl Scales {
+    fn weigh(&mut self, packets: f64, bytes: f64) {
+        if packets > self.packets {
+            let size = (bytes - self.bytes) / (packets - self.packets);
+            self.seconds += 1;
+            // If they were different, the average is hardly ever a whole number.
+            self.same += u32::from(size.fract().abs() < 1e-6);
+        }
+        (self.packets, self.bytes) = (packets, bytes);
+    }
+
+    /// On a bad line, a browser makes all packets smaller, so a few seconds may be different.
+    fn steady(&self) -> Option<bool> {
+        (self.seconds > 0).then_some(self.same * 10 >= self.seconds * 7)
+    }
 }
 
 impl Call {
@@ -101,6 +129,7 @@ impl Call {
             picture: None,
             received: 0.0,
             heard: now(),
+            scales: Scales::default(),
             listeners,
         })
     }
@@ -259,14 +288,18 @@ impl Call {
     /// second or so, even if both people are quiet and in the dark.
     pub async fn silence(&mut self) -> f64 {
         let entries = self.stats().await.unwrap_or_default();
+        if let Some(sound) = leaving(&entries, "audio")
+            && let [Some(packets), Some(bytes)] =
+                ["packetsSent", "bytesSent"].map(|name| amount(sound, name))
+        {
+            self.scales.weigh(packets, bytes);
+        }
         let counts = entries.iter().filter_map(|entry| {
             let counts = matches!(
                 text(entry, "type")?.as_str(),
                 "transport" | "candidate-pair"
             );
-            let count = Reflect::get(entry, &"bytesReceived".into())
-                .ok()?
-                .as_f64()?;
+            let count = amount(entry, "bytesReceived")?;
             counts.then_some(count)
         });
         let received: f64 = counts.sum();
@@ -311,26 +344,17 @@ impl Call {
             dtls += " with ";
             dtls += &group;
         }
-        let leaving = |kind: &str| {
-            find(&|entry| {
-                text(entry, "type").as_deref() == Some("outbound-rtp")
-                    && text(entry, "kind").as_deref() == Some(kind)
-            })
-        };
-        let picture = leaving("video");
-        let number = |name: &str| Reflect::get(picture?, &name.into()).ok()?.as_f64();
+        let picture = leaving(&entries, "video");
+        let number = |name: &str| amount(picture?, name);
         let sent = match ["frameWidth", "frameHeight", "framesPerSecond"].map(number) {
             [Some(wide), Some(high), Some(speed)] => Some([wide, high, speed]),
             _ => None,
         };
-        let codec = leaving("audio").and_then(|sound| text(sound, "codecId"));
-        let codec = find(&|entry| codec.is_some() && text(entry, "id") == codec);
-        let words = codec.and_then(|codec| text(codec, "sdpFmtpLine"));
         Some(Route {
             relayed,
             dtls,
             sent,
-            steady: words.is_some_and(|words| words.contains("cbr=1")),
+            steady: self.scales.steady(),
         })
     }
 }
@@ -380,11 +404,24 @@ pub async fn loudness(connection: &RtcPeerConnection) -> f64 {
     let entries = report.unchecked_into::<Map>().values().into_iter();
     let level = entries.flatten().find_map(|entry| {
         let is_sound = text(&entry, "type")? == "inbound-rtp" && text(&entry, "kind")? == "audio";
-        let level = Reflect::get(&entry, &"audioLevel".into()).ok()?.as_f64()?;
+        let level = amount(&entry, "audioLevel")?;
         is_sound.then_some(level)
     });
     // Voices are much quieter than the loudest possible sound.
     (level.unwrap_or_default() * 6.0).min(1.0)
+}
+
+/// What a report says about the own sound or picture on its way out.
+fn leaving<'a>(entries: &'a [JsValue], kind: &str) -> Option<&'a JsValue> {
+    entries.iter().find(|entry| {
+        text(entry, "type").as_deref() == Some("outbound-rtp")
+            && text(entry, "kind").as_deref() == Some(kind)
+    })
+}
+
+/// One value of a report, if it is a number.
+fn amount(entry: &JsValue, name: &str) -> Option<f64> {
+    Reflect::get(entry, &name.into()).ok()?.as_f64()
 }
 
 /// One value of a report, if it is text.
@@ -484,7 +521,7 @@ fn prefer_formats(line: &RtcRtpTransceiver) {
 
 #[cfg(test)]
 mod tests {
-    use super::quiet;
+    use super::{Scales, quiet};
 
     #[test]
     fn sound_packets_tell_nothing() {
@@ -500,5 +537,24 @@ mod tests {
         assert!(quiet_details.contains("a=fmtp:63 111/111\r\n"));
         assert_eq!(quiet(&quiet_details), quiet_details, "twice is once");
         assert_eq!(quiet("v=0\r\n"), "v=0\r\n");
+    }
+    #[test]
+    fn different_packets_are_noticed() {
+        let mut scales = Scales::default();
+        assert_eq!(scales.steady(), None);
+        scales.weigh(0.0, 0.0);
+        assert_eq!(scales.steady(), None, "nothing was sent yet");
+        for second in 1..=20_u32 {
+            // Smaller packets for two seconds, because the line got worse.
+            let bytes = f64::from(second) * 50.0 * 182.0 - if second > 9 { 2_001.0 } else { 0.0 };
+            scales.weigh(f64::from(second) * 50.0, bytes);
+        }
+        assert_eq!(scales.steady(), Some(true));
+        let mut scales = Scales::default();
+        for second in 1..=20_u32 {
+            let bytes = f64::from(second * second) * 37.0 + f64::from(second) * 9_001.0;
+            scales.weigh(f64::from(second) * 50.0, bytes);
+        }
+        assert_eq!(scales.steady(), Some(false));
     }
 }

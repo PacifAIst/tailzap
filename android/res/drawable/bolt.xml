@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made by icon.py. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="24" android:viewportHeight="24">
+    <group android:scaleX="0.0962" android:scaleY="0.0962" android:translateX="-19.63" android:translateY="-0.31">
+        <path android:pathData="M318,214 L236,128 L308,120 L264,32 L422,150 L350,158 L408,224 Z" android:fillColor="#ffffff" android:strokeColor="#ffffff" android:strokeWidth="16" android:strokeLineJoin="round" />
+    </group>
+</vector>

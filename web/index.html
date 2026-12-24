@@ -204,9 +204,23 @@
       <button class="link" type="button" data-do="about">See every safety measure</button>
     </section>
 
+    <!-- Only in the app: it brings its own page, but has to know who introduces the two people. -->
+    <section id="server">
+      <h1>Which server?</h1>
+      <p>tailzap needs a small server that introduces the two of you to each other. It never sees or hears your call.</p>
+      <form id="server-form" autocomplete="off">
+        <input id="server-name" inputmode="url" spellcheck="false" autocapitalize="off" enterkeyhint="go" placeholder="tailzap.example.com" aria-label="Address of the server">
+        <button class="big" type="submit">Use it</button>
+      </form>
+      <p id="server-problem" class="problem" role="alert"></p>
+      <button class="link" type="button" data-do="paste">I have a link</button>
+      <button class="link" type="button" data-do="home" id="server-back" hidden>Back</button>
+      <p><a href="https://github.com/PacifAIst/tailzap#your-own-server" target="_blank" rel="noopener noreferrer">How to run your own, for free</a></p>
+    </section>
+
     <section id="join">
       <h1>You’re invited to a video call.</h1>
-      <p>It’s just the two of you. There’s nothing to install.</p>
+      <p>It’s just the two of you. <span class="in-web">There’s nothing to install.</span></p>
       <div class="starts">
         <button class="big" type="button" data-do="join">Join with video</button>
         <button class="big hollow" type="button" data-do="join-dark"><svg class="logo"><use href="#i-tail"/></svg>Join without video</button>
@@ -233,10 +247,10 @@
         <div id="invite-link">
           <h2>Send this link to one person</h2>
           <div class="row">
+            <button class="big" type="button" data-do="share" id="share" hidden>Share link</button>
             <input id="link" readonly aria-label="Your link">
             <button class="big" type="button" data-do="copy" id="copy">Copy link</button>
           </div>
-          <button class="big wide" type="button" data-do="share" id="share" hidden>Share link</button>
           <figure>
             <svg id="qr" role="img" aria-label="QR code with your link"></svg>
             <figcaption>Or let them scan it with their camera.</figcaption>
@@ -263,7 +277,9 @@
 
     <section id="old">
       <h1>Your browser is too old for this.</h1>
-      <p>tailzap encrypts every frame in your browser. That needs Chrome or Edge 141, Firefox 117, Safari 15.4, or newer. Please update it and open the link again.</p>
+      <p class="in-web">tailzap encrypts every frame in your browser. That needs Chrome or Edge 141, Firefox 117, Safari 15.4, or newer. Please update it and open the link again.</p>
+      <p class="in-app">tailzap encrypts every frame with a part of Android that updates by itself. Yours is too old. Please update “Android System WebView” to version 141 or newer, then open tailzap again.</p>
+      <p class="in-app"><a href="https://play.google.com/store/apps/details?id=com.google.android.webview" target="_blank" rel="noopener noreferrer">Update it in the Play Store</a></p>
     </section>
   </main>
 
@@ -294,6 +310,7 @@
       </div>
       <label class="check"><input type="checkbox" id="relay"> Relay only. Hides your IP address, needs a TURN server</label>
       <label class="check"><input type="checkbox" id="remember"> Remember on this device</label>
+      <p class="in-app served">This app uses the server <b id="served"></b> <button class="small" type="button" data-do="server">Change</button></p>
       <p id="settings-problem" class="problem" role="alert"></p>
       <div class="answers">
         <button class="big" type="button" data-do="settings-save">Save</button>
@@ -305,7 +322,7 @@
   <!-- For the app: a link that came by message. -->
   <dialog id="paste" aria-labelledby="paste-title">
     <h2 id="paste-title">Paste the link</h2>
-    <label>The link they sent you<input id="paste-text" type="url" spellcheck="false" autocapitalize="off" autocomplete="off"></label>
+    <label>The link they sent you<input id="paste-text" inputmode="url" spellcheck="false" autocapitalize="off" autocomplete="off"></label>
     <p id="paste-problem" class="problem" role="alert"></p>
     <div class="answers">
       <button class="big" type="button" data-do="paste-open">Open</button>
@@ -341,7 +358,7 @@
       <li><svg><use href="#i-gone"/></svg><div><strong>Nothing is stored</strong><span>No account, no log, no recording. Chat and files are gone when you close the page.</span></div></li>
       <li><svg><use href="#i-wear"/></svg><div><strong>Your face stays with you</strong><span>Hats, backgrounds and voices are made on your own device. With a background on, your real room is never sent.</span></div></li>
       <li><svg><use href="#i-file"/></svg><div><strong>Files need your yes</strong><span>Nothing is sent before you accept it, and tailzap warns you about files that can start a program.</span></div></li>
-      <li><svg><use href="#i-sound"/></svg><div><strong>Sound that tells nothing</strong><span>All sound packets have the same size, so nobody can guess words from their length.</span></div></li>
+      <li><svg><use href="#i-sound"/></svg><div><strong>Sound that tells nothing</strong><span>tailzap asks for sound packets of one size, so nobody can guess words from their length. During a call, the lock shows whether your browser does that.</span></div></li>
       <li class="in-app"><svg><use href="#i-check"/></svg><div><strong>The page is inside the app</strong><span>No server can hand you a changed one.</span></div></li>
       <li><svg><use href="#i-tune"/></svg><div><strong>TLS 1.3 only, and nothing from other sites</strong><span>No trackers, no ads, no outside code.</span></div></li>
     </ul>

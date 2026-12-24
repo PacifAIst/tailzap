@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made by icon.py. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="872.7" android:viewportHeight="872.7">
+    <group android:translateX="180.4" android:translateY="180.4">
+        <path android:pathData="M330.0,740.0 C330.0,680.0 330.0,620.0 330.0,560.0 C330.0,470.0 118.0,470.0 128.0,356.0 C137.0,258.0 342.0,292.0 342.0,178.0" android:strokeColor="#99ffffff" android:strokeWidth="92" android:strokeLineCap="round" />
+        <path android:pathData="M318,214 L236,128 L308,120 L264,32 L422,150 L350,158 L408,224 Z" android:fillColor="#ffffffff" android:strokeColor="#ffffffff" android:strokeWidth="16" android:strokeLineJoin="round" />
+    </group>
+</vector>

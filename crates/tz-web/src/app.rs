@@ -34,6 +34,7 @@ use crate::keys::Keys;
 use crate::media::{self, Media, Problem};
 use crate::mirror::Mirror;
 use crate::over::Reason;
+use crate::phone::Busy;
 use crate::server::{self, Server};
 use crate::settings::{self, Settings};
 use crate::sound::Speaker;
@@ -146,6 +147,8 @@ struct App {
     trouble: &'static str,
     /// Changes the own picture, once the person has asked for that.
     mirror: Option<Mirror>,
+    /// When the mirror had to be made again.
+    renewed: f64,
     /// Changes the own voice, once the person has asked for that.
     booth: Option<Booth>,
     voice: Option<Voice>,
@@ -173,7 +176,11 @@ pub async fn run() {
     };
     listen(&events);
     let mut app = App::new(events, keys);
-    app.arrive();
+    if phone::is_app() && phone::server().is_empty() {
+        ask_for_server();
+    } else {
+        app.arrive();
+    }
     // The browsers inside some apps have no camera at all.
     if !has(&window().navigator(), "mediaDevices") {
         app.end(Reason::InsideApp);
@@ -207,6 +214,15 @@ fn supported() -> bool {
     .all(|name| has(&window(), name))
 }
 
+/// Only in our app: asks who introduces the two people.
+fn ask_for_server() {
+    let server = phone::server();
+    by_id::<HtmlInputElement>("server-name").set_value(&server);
+    set_text("server-problem", "");
+    show("server-back", !server.is_empty());
+    page("stage", "server");
+}
+
 /// Turns taps, keys and changes of the page into events.
 fn listen(events: &Events) {
     let send = events.clone();
@@ -234,6 +250,12 @@ fn listen(events: &Events) {
         send.send(Event::Do("settings-save".to_owned()));
     })
     .forever();
+    let send = events.clone();
+    Listener::new(&by_id("server-form"), "submit", move |event| {
+        event.unchecked_into::<web_sys::Event>().prevent_default();
+        send.send(Event::Do("server-use".to_owned()));
+    })
+    .forever();
     // Tap twice on the picture for hearts, once to close what is open.
     let (send, last) = (events.clone(), Cell::new(f64::MIN));
     Listener::new(&by_id("them"), "pointerup", move |_| {
@@ -245,6 +267,11 @@ fn listen(events: &Events) {
             last.set(f64::MIN);
             send.send(Event::Do("splash-0".to_owned()));
         }
+    })
+    .forever();
+    let send = events.clone();
+    Listener::new(&window(), "tailzap-back", move |_| {
+        send.send(Event::Do("back".to_owned()));
     })
     .forever();
     let send = events.clone();
@@ -407,6 +434,7 @@ impl App {
             front: true,
             trouble: "",
             mirror: None,
+            renewed: f64::MIN,
             booth: None,
             voice: None,
             opening: false,
@@ -573,11 +601,7 @@ impl App {
                 copy(&self.address()).await;
                 set_text("over-first", "Copied");
             }
-            "leave" | "home" => {
-                self.leave();
-                self.forget_link();
-                self.go(Stage::Home);
-            }
+            "leave" | "home" => self.go_home(),
             "end" => {
                 self.say(&[talk::BYE]);
                 // The goodbye needs a moment to leave.
@@ -592,6 +616,22 @@ impl App {
                 close_dialogs();
                 open_dialog("about");
             }
+            "close" => {
+                close_dialogs();
+            }
+            "back" => self.back(),
+            "reload" => {
+                let _ = window().location().reload();
+            }
+            _ if self.act_in_settings(name) => {}
+            _ if self.act_in_studio(name).await => {}
+            _ => self.act_in_talk(name).await,
+        }
+    }
+
+    /// Buttons for the connection, and for what only the Android app has. Returns whether this was one.
+    fn act_in_settings(&mut self, name: &str) -> bool {
+        match name {
             "settings" => self.open_settings(),
             "settings-save" => match Settings::from_form() {
                 Ok(settings) => {
@@ -625,17 +665,55 @@ impl App {
                     set_text("paste-problem", "This is not a tailzap link.");
                 }
             }
-            "close" => close_dialogs(),
-            "reload" => {
-                let _ = window().location().reload();
+            "permissions" => phone::permissions(),
+            "server" => {
+                close_dialogs();
+                self.leave();
+                ask_for_server();
             }
-            _ if self.act_in_studio(name).await => {}
-            _ => self.act_in_talk(name).await,
+            "server-use" => {
+                let typed = by_id::<HtmlInputElement>("server-name").value();
+                let problem = if phone::use_server(typed.trim()) {
+                    ""
+                } else {
+                    "This is not an address. It should look like tailzap.example.com."
+                };
+                set_text("server-problem", problem);
+            }
+            _ => return false,
+        }
+        true
+    }
+
+    fn go_home(&mut self) {
+        self.leave();
+        self.forget_link();
+        self.go(Stage::Home);
+    }
+
+    /// Android's back button: closes whatever is open, and leaves the app when nothing is left.
+    fn back(&mut self) {
+        let place = document()
+            .body()
+            .and_then(|body| body.get_attribute("data-stage"));
+        let asked_for_server = place.as_deref() == Some("server") && !phone::server().is_empty();
+        if close_dialogs() || tray::close() {
+            return;
+        }
+        if chat::is_open() {
+            self.open_chat(false);
+        } else if asked_for_server
+            || matches!(self.stage, Stage::Join | Stage::Invite | Stage::Over)
+        {
+            self.go_home();
+        } else {
+            phone::shrink();
         }
     }
 
     fn open_settings(&self) {
         self.settings.to_form();
+        set_text("served", &phone::server());
         set_text("settings-problem", "");
         set_text("test-result", "");
         open_dialog("settings");
@@ -643,7 +721,8 @@ impl App {
 
     async fn copy(&self) {
         if !copy(&self.address()).await {
-            // Old way: select the text, so that the person can copy it.
+            // Old way: show and select the text, so that the person can copy it.
+            show("share", false);
             by_id::<HtmlInputElement>("link").select();
             return;
         }
@@ -728,6 +807,7 @@ impl App {
                 self.show_me();
                 self.take_voice();
                 self.mute(self.muted);
+                phone::busy(Busy::Waiting);
                 self.connect();
             }
             Err(problem) => self.end(Reason::NoCamera(problem, self.start_dark)),
@@ -750,7 +830,9 @@ impl App {
     }
 
     fn waiting(&self) -> &'static str {
-        if self.link.as_ref().is_some_and(|link| link.mine) {
+        if phone::is_app() {
+            "Waiting for the other person. You can look at other apps meanwhile."
+        } else if self.link.as_ref().is_some_and(|link| link.mine) {
             "Waiting for them to open it. Keep this page open."
         } else {
             "Waiting for the other person. They need to have the page open too."
@@ -930,7 +1012,7 @@ impl App {
         self.tries = 0;
         self.go(Stage::Call);
         play(&by_id("them"));
-        phone::in_call(true);
+        phone::busy(Busy::Call);
         self.show_quiet();
         if self.speaker.is_none() {
             self.speaker = Speaker::new().ok();
@@ -1099,10 +1181,14 @@ impl App {
                 format!("{wide} by {high} points, {speed:.0} times per second.")
             });
             set_text("sent", sent.as_deref().unwrap_or("None at the moment."));
-            let words = if route.steady {
-                "All packets have the same size, so nobody can guess words from their length."
-            } else {
-                "This browser doesn’t make all packets the same size. What you say is still locked."
+            let words = match route.steady {
+                Some(true) => {
+                    "All packets have the same size, so nobody can guess words from their length."
+                }
+                Some(false) => {
+                    "This browser doesn’t make all packets the same size. What you say is still locked."
+                }
+                None => "Nothing is sent at the moment.",
             };
             set_text("steady", words);
         }
@@ -1153,12 +1239,12 @@ impl App {
         chat::clear();
         zap::ready();
         (self.zapped, self.struck) = (f64::MIN, f64::MIN);
-        phone::in_call(false);
     }
 
     /// Ends everything: the call, the server connection and the camera.
     fn leave(&mut self) {
         self.stop_call();
+        phone::busy(Busy::No);
         self.server = None;
         self.server_again = None;
         self.server_failed = 0;
@@ -1207,8 +1293,10 @@ fn own(media: Option<&Media>, hides: bool) -> Own<'_> {
 
 /// Puts text into the clipboard. Returns whether that worked.
 async fn copy(text: &str) -> bool {
-    let copied = window().navigator().clipboard().write_text(text);
-    wait(copied).await.is_ok() || phone::copy(text)
+    phone::copy(text) || {
+        let copied = window().navigator().clipboard().write_text(text);
+        wait(copied).await.is_ok()
+    }
 }
 
 /// Shows a button as pressed or not.

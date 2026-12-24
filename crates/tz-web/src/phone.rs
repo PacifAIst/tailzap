@@ -45,14 +45,54 @@ pub fn copy(text: &str) -> bool {
     call("copy", &[text.into()]).is_ok()
 }
 
+/// The name of the server that introduces two people. Empty if nobody has chosen one yet.
+pub fn server() -> String {
+    call("server", &[])
+        .ok()
+        .and_then(|name| name.as_string())
+        .unwrap_or_default()
+}
+
+/// Uses another server from now on, and shows the page from the start. Returns whether what the
+/// person has typed is an address.
+pub fn use_server(typed: &str) -> bool {
+    call("useServer", &[typed.into()]).is_ok_and(|done| done.is_truthy())
+}
+
 /// Opens a link that came by message. Returns whether it is one of ours.
 pub fn open(link: &str) -> bool {
     call("open", &[link.into()]).is_ok_and(|done| done.is_truthy())
 }
 
-/// During a call, the screen stays on, and the app may shrink to a small picture.
-pub fn in_call(on: bool) {
-    let _ = call("inCall", &[on.into()]);
+/// What the microphone and the camera are used for right now.
+#[derive(Clone, Copy)]
+pub enum Busy {
+    /// Nothing. They are off.
+    No = 0,
+    /// The person waits for the other one.
+    Waiting = 1,
+    Call = 2,
+}
+
+/// While someone waits or talks, the screen stays on, and Android lets the app go on in the
+/// background. During a call, it may shrink to a small picture.
+pub fn busy(busy: Busy) {
+    let _ = call("busy", &[(busy as u8).into()]);
+}
+
+/// Makes the phone buzz. If the person looks at another app, Android shows a few words there.
+pub fn zap() {
+    let _ = call("zap", &[]);
+}
+
+/// The person wants to go away from here. A call becomes a small picture, everything else disappears.
+pub fn shrink() {
+    let _ = call("shrink", &[]);
+}
+
+/// Opens the place where the person can allow the camera after having said no.
+pub fn permissions() {
+    let _ = call("permissions", &[]);
 }
 
 /// Saves a file in the phone's downloads. Returns whether that worked.
