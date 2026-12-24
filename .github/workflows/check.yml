@@ -16,7 +16,7 @@ jobs:
       - run: rustup toolchain install
       - run: cargo fmt --all --check
       - run: cargo clippy --workspace --exclude tz-signal --all-targets -- -D warnings
-      - run: cargo clippy --target wasm32-unknown-unknown -p tz-web -p tz-cipher -p tz-signal -- -D warnings
+      - run: cargo clippy --target wasm32-unknown-unknown -p tz-web -p tz-cipher -p tz-face -p tz-signal -- -D warnings
       - run: cargo test --workspace --exclude tz-signal
       - run: pip install kyber-py cryptography pynacl && python vectors/check.py
 

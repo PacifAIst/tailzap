@@ -1636,10 +1636,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "tz-face"
+version = "0.1.0"
+dependencies = [
+ "js-sys",
+ "serde_json",
+ "tz-wire",
+ "wasm-bindgen",
+ "web-sys",
+]
+
+[[package]]
 name = "tz-fx"
 version = "0.1.0"
 dependencies = [
  "js-sys",
+ "tz-wire",
  "wasm-bindgen",
  "web-sys",
 ]
