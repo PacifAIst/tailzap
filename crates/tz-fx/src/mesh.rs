@@ -103,36 +103,51 @@ fn depths(
 }
 
 /// A bent tube through `path`, in two colours: `striped` says which colour each piece between two
-/// points has. Much faster than a shape.
-pub(crate) fn tube(path: &[(V3, f32)], striped: impl Fn(usize) -> bool) -> [Mesh; 2] {
-    const AROUND: u16 = 28;
+/// points has, and `around` how many corners go around it. Much faster than a shape. The path must
+/// never run along `front`. If it ends where it starts, the tube is a ring.
+pub(crate) fn tube(
+    path: &[(V3, f32)],
+    front: V3,
+    around: u16,
+    striped: impl Fn(usize) -> bool,
+) -> [Mesh; 2] {
+    let last = path.len() - 1;
+    let ring = (path[0].0 - path[last].0).length() < 1e-3;
     let mut meshes = [Mesh::default(), Mesh::default()];
-    for piece in 0..path.len() - 1 {
+    for piece in 0..last {
         let mesh = &mut meshes[usize::from(striped(piece))];
         let first = u16::try_from(mesh.corners.len() / 6).expect("tubes are short");
         for at in [piece, piece + 1] {
             let (point, thick) = path[at];
             let (before, after) = (
-                path[at.saturating_sub(1)],
-                path[(at + 1).min(path.len() - 1)],
+                path[if at == 0 && ring {
+                    last - 1
+                } else {
+                    at.saturating_sub(1)
+                }],
+                path[if at == last && ring {
+                    1
+                } else {
+                    (at + 1).min(last)
+                }],
             );
             let along = after.0 - before.0;
             // The tube gets thinner or thicker here, so its side leans.
             let lean = (before.1 - after.1) / along.length().max(1e-6);
             let along = along.unit();
-            let side = along.cross(v(0., 0., 1.)).unit();
-            let front = side.cross(along);
-            for n in 0..AROUND {
-                let (s, c) = (f32::from(n) / f32::from(AROUND) * std::f32::consts::TAU).sin_cos();
-                let out = side * c + front * s;
+            let side = along.cross(front).unit();
+            let over = side.cross(along);
+            for n in 0..around {
+                let (s, c) = (f32::from(n) / f32::from(around) * std::f32::consts::TAU).sin_cos();
+                let out = side * c + over * s;
                 let (place, up) = (point + out * thick, (out + along * lean).unit());
                 mesh.corners
                     .extend([place.x, place.y, place.z, up.x, up.y, up.z]);
             }
         }
-        for n in 0..AROUND {
-            let next = (n + 1) % AROUND;
-            let [a, b, c, d] = [n, next, AROUND + next, AROUND + n].map(|corner| first + corner);
+        for n in 0..around {
+            let next = (n + 1) % around;
+            let [a, b, c, d] = [n, next, around + next, around + n].map(|corner| first + corner);
             mesh.triangles.extend([a, b, c, a, c, d]);
         }
     }
@@ -173,6 +188,26 @@ fn crossing(
 }
 
 impl Mesh {
+    /// Adds another mesh to this one.
+    pub(crate) fn join(&mut self, other: &Self) {
+        let first = u16::try_from(self.corners.len() / 6).expect("figures are small");
+        self.corners.extend(&other.corners);
+        self.triangles
+            .extend(other.triangles.iter().map(|corner| first + corner));
+    }
+
+    /// The mirror image, with left and right swapped.
+    pub(crate) fn mirrored(&self) -> Self {
+        let mut corners = self.corners.clone();
+        for corner in corners.chunks_exact_mut(3) {
+            corner[0] = -corner[0];
+        }
+        // The other way round, so that the outside stays outside.
+        let triangles = self.triangles.chunks_exact(3);
+        let triangles = triangles.flat_map(|t| [t[0], t[2], t[1]]).collect();
+        Self { corners, triangles }
+    }
+
     /// Adds a corner, moved exactly onto the surface.
     fn add(&mut self, shape: &Shape, mut point: V3, step: f32) -> u16 {
         let tiny = step * 0.2;
@@ -243,6 +278,21 @@ mod tests {
             let front = (one - from).cross(two - from);
             assert!(front.dot(up) > 0.0, "a triangle is inside out");
         }
+    }
+
+    #[test]
+    fn mirror_images_are_not_inside_out() {
+        let ball = mesh(&egg(v(2., 0., 0.), v(1., 1., 1.)), v(2., 0., 0.), 1.2, 12);
+        let mirrored = ball.mirrored();
+        assert_closed(&mirrored);
+        for t in mirrored.triangles.chunks(3) {
+            let [(from, up), (one, _), (two, _)] =
+                [t[0], t[1], t[2]].map(|at| corner(&mirrored, at));
+            assert!(from.x < 0.0 && (one - from).cross(two - from).dot(up) > 0.0);
+        }
+        let mut both = ball.clone();
+        both.join(&mirrored);
+        assert_closed(&both);
     }
 
     #[test]

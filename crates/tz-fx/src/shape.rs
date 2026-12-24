@@ -74,23 +74,108 @@ pub(crate) fn cut(a: Shape, b: Shape) -> Shape {
 }
 
 /// A flat figure with this outline, cut out of dough of this thickness, with round edges.
-pub(crate) fn cookie(outline: Vec<[f32; 2]>, thick: f32, round: f32) -> Shape {
+pub(crate) fn cookie(outline: &[[f32; 2]], thick: f32, round: f32) -> Shape {
+    let flat = Drawing::new(outline);
     Box::new(move |p| {
-        // How far the point is from the nearest side of the outline, and whether it is inside.
-        let (mut nearest, mut inside) = (f32::MAX, false);
-        for (at, [bx, by]) in outline.iter().enumerate() {
-            let [ax, ay] = outline[(at + outline.len() - 1) % outline.len()];
-            let (sx, sy, px, py) = (bx - ax, by - ay, p.x - ax, p.y - ay);
-            let along = ((px * sx + py * sy) / (sx * sx + sy * sy)).clamp(0.0, 1.0);
-            nearest = nearest.min((px - along * sx).hypot(py - along * sy));
-            if (ay > p.y) != (*by > p.y) && px < py / sy * sx {
-                inside = !inside;
-            }
-        }
-        let flat = if inside { -nearest } else { nearest };
-        let (across, deep) = (flat, p.z.abs() - thick * 0.5 + round);
+        let (across, deep) = (flat.at(p.x, p.y), p.z.abs() - thick * 0.5 + round);
         across.max(0.0).hypot(deep.max(0.0)) + across.max(deep).min(0.0) - round
     })
+}
+
+/// How far each point of the plane is from an outline, with negative numbers inside. Kept for a grid
+/// of points, because measuring takes long and is needed often.
+struct Drawing {
+    corner: [f32; 2],
+    step: f32,
+    /// How many points a row has.
+    row: usize,
+    far: Vec<f32>,
+}
+
+impl Drawing {
+    const FINE: u8 = 96;
+
+    fn new(outline: &[[f32; 2]]) -> Self {
+        let (mut low, mut high) = ([f32::MAX; 2], [f32::MIN; 2]);
+        for (axis, value) in outline
+            .iter()
+            .flat_map(|point| point.iter().copied().enumerate())
+        {
+            low[axis] = low[axis].min(value);
+            high[axis] = high[axis].max(value);
+        }
+        let size = (high[0] - low[0]).max(high[1] - low[1]) * 1.2;
+        let corner = [0, 1].map(|axis| (low[axis] + high[axis] - size) * 0.5);
+        let step = size / f32::from(Self::FINE);
+        let along = move |n: u8, axis: usize| corner[axis] + f32::from(n) * step;
+        let points = (0..=Self::FINE).flat_map(|y| (0..=Self::FINE).map(move |x| (x, y)));
+        Self {
+            corner,
+            step,
+            row: usize::from(Self::FINE) + 1,
+            far: points
+                .map(|(x, y)| measure(outline, along(x, 0), along(y, 1)))
+                .collect(),
+        }
+    }
+
+    fn at(&self, x: f32, y: f32) -> f32 {
+        let last = f32::from(Self::FINE) - 0.001;
+        let place = [
+            (x - self.corner[0]) / self.step,
+            (y - self.corner[1]) / self.step,
+        ];
+        let near = place.map(|n| n.clamp(0.0, last));
+        #[allow(
+            clippy::cast_possible_truncation,
+            clippy::cast_sign_loss,
+            reason = "just clamped"
+        )]
+        let [i, j] = near.map(|n| n as usize);
+        let [s, t] = near.map(f32::fract);
+        let at = |i: usize, j: usize| self.far[j * self.row + i];
+        let (below, above) = (
+            at(i, j) + (at(i + 1, j) - at(i, j)) * s,
+            at(i, j + 1) + (at(i + 1, j + 1) - at(i, j + 1)) * s,
+        );
+        // Outside of the grid, at least as far as the grid is.
+        let beyond = (place[0] - near[0]).hypot(place[1] - near[1]) * self.step;
+        below + (above - below) * t + beyond
+    }
+}
+
+/// How far a point is from the nearest side of an outline.
+fn measure(outline: &[[f32; 2]], x: f32, y: f32) -> f32 {
+    let (mut nearest, mut inside) = (f32::MAX, false);
+    for (at, [bx, by]) in outline.iter().enumerate() {
+        let [ax, ay] = outline[(at + outline.len() - 1) % outline.len()];
+        let (sx, sy, px, py) = (bx - ax, by - ay, x - ax, y - ay);
+        let along = ((px * sx + py * sy) / (sx * sx + sy * sy)).clamp(0.0, 1.0);
+        nearest = nearest.min((px - along * sx).hypot(py - along * sy));
+        if (ay > y) != (*by > y) && px < py / sy * sx {
+            inside = !inside;
+        }
+    }
+    if inside { -nearest } else { nearest }
+}
+
+/// A round pot: `half` as high above and below its middle, with these two radii and round edges.
+/// With `wider`, it gets wider towards the top, by that much per unit of height.
+pub(crate) fn pot(middle: V3, [wide, deep]: [f32; 2], half: f32, round: f32, wider: f32) -> Shape {
+    Box::new(move |p| {
+        let p = p - middle;
+        let grow = 1.0 + wider * p.y / wide;
+        let away = (p.x / (wide * grow)).hypot(p.z / (deep * grow));
+        let across = (away - 1.0) * wide.min(deep) * grow + round;
+        let high = p.y.abs() - half + round;
+        // A little less than the distance, because the sides may lean.
+        (across.max(0.0).hypot(high.max(0.0)) + across.max(high).min(0.0) - round) * 0.95
+    })
+}
+
+/// The same shape somewhere else, and larger or smaller.
+pub(crate) fn moved(shape: Shape, to: V3, size: f32) -> Shape {
+    Box::new(move |p| shape((p - to) * (1.0 / size)) * size)
 }
 
 /// Everything above the height `y`.

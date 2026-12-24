@@ -117,6 +117,62 @@ impl Pose {
         ]))
     }
 
+    /// Turned by a quaternion: x, y, z, w.
+    pub(crate) fn turned(self, [x, y, z, w]: [f32; 4]) -> Self {
+        self.then(Self([
+            1. - 2. * (y * y + z * z),
+            2. * (x * y + z * w),
+            2. * (x * z - y * w),
+            0.,
+            2. * (x * y - z * w),
+            1. - 2. * (x * x + z * z),
+            2. * (y * z + x * w),
+            0.,
+            2. * (x * z + y * w),
+            2. * (y * z - x * w),
+            1. - 2. * (x * x + y * y),
+            0.,
+            0.,
+            0.,
+            0.,
+            1.,
+        ]))
+    }
+
+    /// At a point, with x along `way` and z towards the front as far as possible.
+    pub(crate) fn along(self, at: V3, way: V3) -> Self {
+        let up = v(0., 0., 1.).cross(way).unit();
+        let front = way.cross(up);
+        self.then(Self([
+            way.x, way.y, way.z, 0., up.x, up.y, up.z, 0., front.x, front.y, front.z, 0., at.x,
+            at.y, at.z, 1.,
+        ]))
+    }
+
+    /// How a camera at 0 that looks along minus z sees the world. `half` is half the width and the
+    /// height of what it sees at a distance of 1. From 4 to 400.
+    pub(crate) fn lens([wide, high]: [f32; 2]) -> Self {
+        let (near, far) = (4.0, 400.0);
+        Self([
+            1. / wide,
+            0.,
+            0.,
+            0.,
+            0.,
+            1. / high,
+            0.,
+            0.,
+            0.,
+            0.,
+            (far + near) / (near - far),
+            -1.,
+            0.,
+            0.,
+            2. * far * near / (near - far),
+            0.,
+        ])
+    }
+
     /// How a camera sees the world. `tall` is the height of what it sees at `distance`.
     pub(crate) fn camera(tall: f32, distance: f32, aspect: f32) -> Self {
         let (near, far) = (distance * 0.2, distance * 3.0);
@@ -144,7 +200,7 @@ impl Pose {
         .moved(0., 0., -distance)
     }
 
-    #[cfg(test)]
+    /// Where a point goes.
     pub(crate) fn apply(self, p: V3) -> V3 {
         let row =
             |r: usize| self.0[r] * p.x + self.0[4 + r] * p.y + self.0[8 + r] * p.z + self.0[12 + r];
@@ -182,6 +238,21 @@ mod tests {
                 .apply(v(0., 0., 0.)),
             v(7., 0., 0.),
         );
+        let (s, c) = 45.0_f32.to_radians().sin_cos();
+        near(
+            Pose::at(1., 0., 0.)
+                .turned([0., 0., s, c])
+                .apply(v(1., 0., 0.)),
+            v(1., 1., 0.),
+        );
+        near(
+            Pose::at(0., 0., 0.)
+                .along(v(1., 1., 1.), v(0., 1., 0.))
+                .apply(v(2., 0., 3.)),
+            v(1., 3., 4.),
+        );
+        let seen = Pose::lens([0.5, 1.]).apply(v(5., 10., -10.));
+        assert!((seen.x - 1.).abs() < 1e-4 && (seen.y - 1.).abs() < 1e-4);
         let seen = Pose::camera(6., 10., 0.5).apply(v(1.5, 3., 0.));
         assert!(
             (seen.x - 1.).abs() < 1e-4 && (seen.y - 1.).abs() < 1e-4,

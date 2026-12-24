@@ -2,6 +2,7 @@
 
 use crate::math::{V3, v};
 use crate::mesh::{Mesh, mesh, tube};
+use crate::outfit;
 use crate::shape::{Shape, above, arc, cookie, cut, egg, flat, melt, stick, union, wire};
 
 /// What can appear in a splash.
@@ -19,10 +20,29 @@ pub(crate) enum Figure {
     Bolt,
     /// A ball of steam.
     Puff,
+    Hat,
+    Crown,
+    Ears,
+    Horns,
+    Halo,
+    Shades,
+    HeartShades,
+    Moustache,
+    Whiskers,
+    Blush,
+    Link,
+    Pendant,
+    Bow,
+    /// A head of clay, for the pictures on the buttons.
+    Dummy,
+    /// Never seen. They hide what is behind the head and the neck.
+    Skull,
+    Throat,
 }
 
 impl Figure {
-    pub(crate) const ALL: [Self; 9] = [
+    /// Everything that splashes need.
+    pub(crate) const SPLASHES: [Self; 9] = [
         Self::Heart,
         Self::Hand,
         Self::Fine,
@@ -35,9 +55,27 @@ impl Figure {
     ];
 }
 
+/// What a surface looks like.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Finish {
+    Clay = 0,
+    Metal = 1,
+    /// Shines by itself.
+    Light = 2,
+    /// Dark, and one can see a little through it.
+    Glass = 3,
+    /// A soft spot on the skin.
+    Glow = 4,
+    /// Lines on the skin.
+    Ink = 5,
+    /// The air around something that shines.
+    Shine = 6,
+}
+
 /// One colour of a figure.
 pub(crate) struct Part {
     pub(crate) color: [f32; 3],
+    pub(crate) finish: Finish,
     pub(crate) mesh: Mesh,
 }
 
@@ -71,20 +109,38 @@ pub(crate) fn build(figure: Figure) -> Vec<Part> {
         Figure::Smile => smile(),
         Figure::Angry => angry(),
         Figure::Tail => tail(),
+        Figure::Hat => outfit::hat(),
+        Figure::Crown => outfit::crown(),
+        Figure::Ears => outfit::ears(),
+        Figure::Horns => outfit::horns(),
+        Figure::Halo => outfit::halo(),
+        Figure::Shades => outfit::shades(),
+        Figure::HeartShades => outfit::heart_shades(),
+        Figure::Moustache => outfit::moustache(),
+        Figure::Whiskers => outfit::whiskers(),
+        Figure::Blush => outfit::blush(),
+        Figure::Link => outfit::link(),
+        Figure::Pendant => outfit::pendant(),
+        Figure::Bow => outfit::bow(),
+        Figure::Dummy => outfit::dummy(),
+        Figure::Skull => outfit::skull(),
+        Figure::Throat => outfit::throat(),
     }
 }
 
 const ONE: V3 = v(1., 1., 1.);
 
-fn part(color: u32, shape: &Shape, middle: V3, size: f32, fine: u16) -> Part {
+/// See [`mesh`] for the last three.
+pub(crate) fn part(color: u32, shape: &Shape, middle: V3, size: f32, fine: u16) -> Part {
     Part {
         color: linear(color),
+        finish: Finish::Clay,
         mesh: mesh(shape, middle, size, fine),
     }
 }
 
 /// Light adds up correctly only in linear colours.
-fn linear(color: u32) -> [f32; 3] {
+pub(crate) fn linear(color: u32) -> [f32; 3] {
     let [_, r, g, b] = color.to_be_bytes();
     [r, g, b].map(|c| (f32::from(c) / 255.0).powf(2.2))
 }
@@ -108,7 +164,7 @@ fn star() -> Shape {
 }
 
 /// The tip of our cat's tail.
-fn bolt() -> Shape {
+pub(crate) fn bolt() -> Shape {
     let outline = [
         [0.62, 1.0],
         [-0.56, 0.18],
@@ -119,11 +175,7 @@ fn bolt() -> Shape {
         [0.02, -0.04],
         [0.36, 0.34],
     ];
-    cookie(
-        outline.map(|[x, y]| [x * 0.93, y * 0.93]).to_vec(),
-        0.44,
-        0.1,
-    )
+    cookie(&outline.map(|[x, y]| [x * 0.93, y * 0.93]), 0.44, 0.1)
 }
 
 /// A palm with fingers. The fingers melt into the palm, and only a little into each other.
@@ -178,15 +230,19 @@ fn with_arm(hand: &Shape) -> Vec<Part> {
             )
         })
         .collect();
-    let [fur, rings] = tube(&arm, |piece| piece % 5 == 4 || piece % 5 == 3);
+    let [fur, rings] = tube(&arm, v(0., 0., 1.), 28, |piece| {
+        piece % 5 == 4 || piece % 5 == 3
+    });
     vec![
         part(SKIN, hand, v(0.2, 0.9, 0.05), 1.15, 54),
         Part {
             color: linear(FUR),
+            finish: Finish::Clay,
             mesh: fur,
         },
         Part {
             color: linear(RING),
+            finish: Finish::Clay,
             mesh: rings,
         },
     ]
@@ -291,14 +347,18 @@ fn tail() -> Vec<Part> {
             (at.unwrap_or(joints[joints.len() - 1]), 0.27 * round)
         })
         .collect();
-    let [fur, rings] = tube(&path, |piece| (12..100).contains(&piece) && piece % 14 < 6);
+    let [fur, rings] = tube(&path, v(0., 0., 1.), 28, |piece| {
+        (12..100).contains(&piece) && piece % 14 < 6
+    });
     vec![
         Part {
             color: linear(FUR),
+            finish: Finish::Clay,
             mesh: fur,
         },
         Part {
             color: linear(RING),
+            finish: Finish::Clay,
             mesh: rings,
         },
     ]
@@ -310,7 +370,7 @@ mod tests {
 
     #[test]
     fn every_figure_has_a_body_inside_its_space() {
-        for figure in Figure::ALL {
+        for figure in Figure::SPLASHES {
             for (at, part) in build(figure).iter().enumerate() {
                 let corners = part.mesh.corners.len() / 6;
                 assert!(
