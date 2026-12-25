@@ -11,10 +11,9 @@ use web_sys::{HtmlVideoElement, MediaStream};
 use super::{App, DEAF_MS, Stage, own};
 use crate::booth::Booth;
 use crate::call::{self, Own};
-use crate::dom::{
-    Result, by_id, has, is_touch, now, page, press, set, set_text, show, sleep, style, window,
-};
+use crate::dom::{Result, by_id, has, is_touch, now, page, press, set, show, sleep, style, window};
 use crate::event::Event;
+use crate::language::{Say, say, tell};
 use crate::media::{self, Picture, Problem};
 use crate::mirror::{self, Mirror};
 use crate::phone::{self, Busy};
@@ -22,12 +21,12 @@ use crate::settings;
 use crate::splash::Splashes;
 use crate::tray;
 
-const LOADING: &str = "Loading. Only the first time takes a moment.";
-const DARK: &str = "Your camera is off. This shows once you turn it on.";
-const HIDDEN: &str = "Your background doesn’t work here, so your camera is off.";
+const LOADING: Say = say!("Loading. Only the first time takes a moment.");
+const DARK: Say = say!("Your camera is off. This shows once you turn it on.");
+const HIDDEN: Say = say!("Your background doesn’t work here, so your camera is off.");
 /// What the trays say when all is well.
-const PLACES: &str = "Your real room is never sent while one of these is on.";
-const VOICES: &str = "Just for fun. It doesn’t hide who you are.";
+const PLACES: Say = say!("Your real room is never sent while one of these is on.");
+const VOICES: Say = say!("Just for fun. It doesn’t hide who you are.");
 
 /// The number at the end of a button's name.
 pub(super) fn number(name: &str, start: &str) -> Option<u8> {
@@ -97,7 +96,8 @@ impl App {
         if let Some(track) = self.media.as_ref().and_then(|media| media.sound.as_ref()) {
             track.set_enabled(!muted);
         }
-        press("mic", muted, "i-mic", if muted { "Unmute" } else { "Mute" });
+        let label = if muted { say!("Unmute") } else { say!("Mute") };
+        press("mic", muted, "i-mic", label);
         self.tell_senses();
     }
 
@@ -141,9 +141,9 @@ impl App {
     pub(super) fn show_camera_button(&mut self, dark: bool) {
         self.dark = dark;
         let label = if dark {
-            "Turn camera on"
+            say!("Turn camera on")
         } else {
-            "Turn camera off"
+            say!("Turn camera off")
         };
         press("camera", dark, "i-camera", label);
         show("flip", !dark && is_touch());
@@ -152,7 +152,7 @@ impl App {
     /// Switches the camera off for real, light included, or on again.
     pub(super) async fn darken(&mut self, dark: bool) {
         self.show_camera_button(dark);
-        self.warn("");
+        self.warn(None);
         if !dark {
             return self.want_picture().await;
         }
@@ -194,13 +194,7 @@ impl App {
                 self.show_camera_button(true);
                 page("camera", "off");
                 self.tell_senses();
-                return self.warn(match problem {
-                    Problem::Blocked => {
-                        "Your browser blocks the camera. Allow it in the site settings."
-                    }
-                    Problem::Missing => "There is no camera here.",
-                    Problem::Busy => "Another program is using your camera.",
-                });
+                return self.warn(no_camera(problem));
             }
         }
         self.dress();
@@ -261,7 +255,7 @@ impl App {
             mirror.learn(Skill::Person);
             mirror.stand_before(Some(last));
             self.show_places();
-            set_text("places-note", LOADING);
+            tell("places-note", LOADING);
         }
         true
     }
@@ -274,29 +268,29 @@ impl App {
     }
 
     /// Opens the tray for something that the tracker has to learn first.
-    fn open_tray(&mut self, name: &str, skill: Skill, ready: &str) {
+    fn open_tray(&mut self, name: &str, skill: Skill, ready: Option<Say>) {
         if !tray::toggle(name) {
             return;
         }
-        let ready = if self.dark { DARK } else { ready };
+        let ready = if self.dark { Some(DARK) } else { ready };
         let note = match self.mirror() {
             Some(mirror) if mirror.can(skill) => ready,
             Some(mirror) => {
                 mirror.learn(skill);
-                LOADING
+                Some(LOADING)
             }
-            None => "This browser can’t draw these.",
+            None => Some(say!("This browser can’t draw these.")),
         };
-        set_text(&format!("{name}-note"), note);
+        tell(&format!("{name}-note"), note);
     }
 
     fn open_closet(&mut self) {
-        self.open_tray("closet", Skill::Face, "");
+        self.open_tray("closet", Skill::Face, None);
         self.prepare_splashes().prepare_items();
     }
 
     fn open_places(&mut self) {
-        self.open_tray("places", Skill::Person, PLACES);
+        self.open_tray("places", Skill::Person, Some(PLACES));
     }
 
     /// Puts one thing on or off, or takes everything off.
@@ -314,7 +308,7 @@ impl App {
         let worn = mirror.wears_something();
         show("undress", worn);
         if !worn {
-            self.warn("");
+            self.warn(None);
         }
         self.look_again().await;
     }
@@ -380,10 +374,10 @@ impl App {
         use mirror::News;
         match news {
             News::Learned(Skill::Face) => {
-                set_text("closet-note", if self.dark { DARK } else { "" });
+                tell("closet-note", self.dark.then_some(DARK));
             }
             News::Learned(Skill::Person) => {
-                set_text("places-note", if self.dark { DARK } else { PLACES });
+                tell("places-note", if self.dark { DARK } else { PLACES });
             }
             News::Dressed => {
                 let on = self.mirror.as_ref().filter(|mirror| !mirror.is_empty());
@@ -397,11 +391,7 @@ impl App {
             }
             // The other camera rarely shows the person who holds the phone.
             News::Face(seen) if seen || self.front => {
-                self.warn(if seen {
-                    ""
-                } else {
-                    "tailzap can’t see your face"
-                });
+                self.warn((!seen).then_some(say!("tailzap can’t see your face")));
             }
             News::Face(_) => {}
             // Once more, with the same things. If that doesn't last, it doesn't work here.
@@ -438,9 +428,9 @@ impl App {
                 }
                 show("undress", false);
                 for note in ["closet-note", "places-note"] {
-                    set_text(
+                    tell(
                         note,
-                        "This did not load. Update your browser, or try again later.",
+                        say!("This did not load. Update your browser, or try again later."),
                     );
                 }
                 if self.hides {
@@ -473,7 +463,7 @@ impl App {
             self.take_voice();
             self.send_voice().await;
         } else if !std::mem::replace(&mut self.opening, true) {
-            set_text("voices-note", LOADING);
+            tell("voices-note", LOADING);
             let events = self.events.clone();
             spawn_local(async move { events.send(Event::Booth(Booth::open().await.ok())) });
         }
@@ -484,10 +474,10 @@ impl App {
         if booth.is_none() {
             self.voice = None;
             self.show_voices();
-            return set_text("voices-note", "This browser can’t change voices.");
+            return tell("voices-note", say!("This browser can’t change voices."));
         }
         self.booth = booth;
-        set_text("voices-note", VOICES);
+        tell("voices-note", VOICES);
         self.take_voice();
         self.send_voice().await;
     }
@@ -528,7 +518,9 @@ impl App {
         self.asleep += 1;
         if self.asleep > 3 {
             self.choose_voice(None).await;
-            self.warn("Your browser stopped the voice. They hear your own one now.");
+            self.warn(say!(
+                "Your browser stopped the voice. They hear your own one now."
+            ));
         }
     }
 
@@ -537,6 +529,16 @@ impl App {
             tick(&format!("voice-{}", voice as u8), self.voice == Some(voice));
         }
         show("own-voice", self.voice.is_some());
+    }
+}
+
+/// Why there is no picture.
+pub(super) fn no_camera(problem: Problem) -> Say {
+    match problem {
+        Problem::Blocked if phone::is_app() => say!("Android doesn’t let tailzap use the camera."),
+        Problem::Blocked => say!("Your browser blocks the camera. Allow it in the site settings."),
+        Problem::Missing => say!("There is no camera here."),
+        Problem::Busy => say!("Another program is using your camera."),
     }
 }
 

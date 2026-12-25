@@ -19,6 +19,7 @@ jobs:
       - run: cargo clippy --target wasm32-unknown-unknown -p tz-web -p tz-cipher -p tz-face -p tz-voice -p tz-signal -- -D warnings
       - run: cargo test --workspace --exclude tz-signal
       - run: pip install kyber-py cryptography pynacl && python vectors/check.py
+      - run: pip install fonttools brotli && python xtask/fonts.py --check
 
   calls:
     runs-on: ubuntu-latest

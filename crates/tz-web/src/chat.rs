@@ -18,6 +18,7 @@ use web_sys::{
 use crate::dom::{
     Listener, Result, by_id, document, is_touch, make, page, set, set_text, show, sleep,
 };
+use crate::language::{self, Language, Say, say};
 
 /// More messages than this are not kept.
 const MOST: u32 = 500;
@@ -46,7 +47,7 @@ pub enum State<'a> {
     /// It has arrived here.
     Here(&'a Blob),
     /// It will not arrive, and why.
-    Stopped(&'a str),
+    Stopped(Say),
 }
 
 thread_local! {
@@ -197,18 +198,18 @@ fn add_film(message: &Element, name: &str, title: &str, picture: &Blob) -> Resul
 }
 
 /// Something that happened, and that the person should notice also when the chat is closed.
-pub fn announce(text: &str) {
-    tell(text);
+pub fn announce(what: Say) {
+    tell(what);
     if !is_open()
-        && let Ok(item) = make("li", "tells", text)
+        && let Ok(item) = make("li", "tells", what.now())
     {
         float(item);
     }
 }
 
 /// Something that happened.
-pub fn tell(text: &str) {
-    if let Ok(item) = make("li", "tells", text) {
+pub fn tell(what: Say) {
+    if let Ok(item) = make("li", "tells", what.now()) {
         add(&item);
     }
 }
@@ -346,11 +347,19 @@ pub fn file(id: u32, name: &str, size: u64, mine: bool) {
         if let Some(title) = item.query_selector("strong")? {
             title.set_text_content(Some(name));
         }
-        item.set_attribute("data-size", &readable(size))?;
+        item.set_attribute("data-size", &size.to_string())?;
         Ok(item)
     };
     if let Ok(item) = write() {
         add(&item);
+    }
+}
+
+/// The page has another language now. The files that have arrived say everything again.
+pub fn speak_again() {
+    let here = HERE.with_borrow(HashMap::clone);
+    for (id, content) in &here {
+        file_state(*id, &State::Here(content));
     }
 }
 
@@ -369,25 +378,27 @@ fn draw_state(item: &Element, id: u32, state: &State) -> Result {
     };
     let name = item.get_attribute("data-name").unwrap_or_default();
     let size = item.get_attribute("data-size").unwrap_or_default();
+    let size = readable(size.parse().unwrap_or_default(), language::now());
     let (small, warning, acts): (Element, HtmlElement, Element) = (
         part("small")?,
         part(".warn")?.unchecked_into(),
         part(".acts")?,
     );
     let bar: HtmlProgressElement = part("progress")?.unchecked_into();
-    let button = |action: &str, words: &str, main: bool| -> Result {
-        let button = make("button", if main { "small yes" } else { "small" }, words)?;
+    let button = |action: &str, words: Say, main: bool| -> Result {
+        let kind = if main { "small yes" } else { "small" };
+        let button = make("button", kind, words.now())?;
         button.set_attribute("type", "button")?;
         button.set_attribute("data-do", &format!("{action}-{id}"))?;
         acts.append_child(&button).map(drop)
     };
     let words = match state {
-        State::Offered => "Waiting for their yes".to_owned(),
-        State::Asking => "For you. Get it?".to_owned(),
+        State::Offered => say!("Waiting for their yes").to_string(),
+        State::Asking => say!("For you. Get it?").to_string(),
         State::Moving(share) => format!("{:.0}%", share * 100.0),
-        State::There => "They have it".to_owned(),
-        State::Here(_) => "Here, and checked".to_owned(),
-        State::Stopped(why) => (*why).to_owned(),
+        State::There => say!("They have it").to_string(),
+        State::Here(_) => say!("Here, and checked").to_string(),
+        State::Stopped(why) => why.to_string(),
     };
     small.set_text_content(Some(&format!("{size}. {words}")));
     // Moving changes many times a second, and the button must stay under the finger.
@@ -398,15 +409,15 @@ fn draw_state(item: &Element, id: u32, state: &State) -> Result {
     if !moving || bar.hidden() {
         acts.set_inner_html("");
         match state {
-            State::Offered | State::Moving(_) => button("no", "Cancel", false)?,
+            State::Offered | State::Moving(_) => button("no", say!("Cancel"), false)?,
             State::Asking => {
-                button("get", "Get it", true)?;
-                button("no", "No, thanks", false)?;
+                button("get", say!("Get it"), true)?;
+                button("no", say!("No, thanks"), false)?;
             }
             State::Here(content) => {
                 HERE.with_borrow_mut(|here| here.insert(id, Clone::clone(*content)));
                 item.set_attribute("data-here", "")?;
-                button("keep", "Save", true)?;
+                button("keep", say!("Save"), true)?;
             }
             State::There | State::Stopped(_) => {}
         }
@@ -415,9 +426,8 @@ fn draw_state(item: &Element, id: u32, state: &State) -> Result {
     let risky = can_run(&name) && matches!(state, State::Asking | State::Here(_));
     warning.set_hidden(!risky);
     if risky {
-        warning.set_text_content(Some(
-            "This kind of file can start a program. Only open it if you expected it.",
-        ));
+        let words = say!("This kind of file can start a program. Only open it if you expected it.");
+        warning.set_text_content(Some(words.now()));
     }
     to_the_end();
     Ok(())
@@ -491,17 +501,22 @@ pub fn arrived(id: u32) -> Option<(String, Blob)> {
 }
 
 /// A size that people can read.
-fn readable(bytes: u64) -> String {
+fn readable(bytes: u64, language: Language) -> String {
     #[allow(clippy::cast_precision_loss, reason = "only one digit is shown")]
     let size = bytes as f64;
-    if bytes < 1_000 {
-        format!("{bytes} bytes")
+    let text = if bytes < 1_000 {
+        return say!("{count} bytes").with(&[("count", &bytes)]);
     } else if bytes < 1_000_000 {
         format!("{:.0} KB", size / 1e3)
     } else if bytes < 1_000_000_000 {
         format!("{:.1} MB", size / 1e6)
     } else {
         format!("{:.1} GB", size / 1e9)
+    };
+    if language == Language::Spanish {
+        text.replace('.', ",")
+    } else {
+        text
     }
 }
 
@@ -518,8 +533,9 @@ mod tests {
             (2_345_678, "2.3 MB"),
             (1_073_741_824, "1.1 GB"),
         ] {
-            assert_eq!(readable(bytes), text);
+            assert_eq!(readable(bytes, Language::English), text);
         }
+        assert_eq!(readable(2_345_678, Language::Spanish), "2,3 MB");
     }
 
     #[test]

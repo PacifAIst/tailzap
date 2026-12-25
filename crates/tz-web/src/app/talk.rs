@@ -7,18 +7,17 @@ use tz_wire::files::Note;
 use tz_wire::keys::Order;
 use tz_wire::tube;
 use wasm_bindgen_futures::spawn_local;
-use web_sys::{Blob, Element, File, HtmlAnchorElement, HtmlInputElement, Url};
+use web_sys::{Blob, Element, File, HtmlInputElement};
 
 use super::studio::number;
 use super::{App, Stage};
-use crate::dom::{Result, by_id, document, make, now, page, press, set, set_text, show, sleep};
+use crate::dom::{by_id, document, download, now, page, press, set, show, sleep};
 use crate::event::Event;
 use crate::film::{self, Film};
+use crate::language::{say, tell};
 use crate::over::Reason;
 use crate::phone::Way;
 use crate::{call, chat, phone, settings, shot, sound, tray, zap};
-
-use wasm_bindgen::JsCast as _;
 
 /// The first byte of what the two pages say to each other during a call. Files have some more, see
 /// `tz_wire::files`.
@@ -77,8 +76,8 @@ impl App {
             "attach" => by_id::<HtmlInputElement>("files").click(),
             "same" => {
                 show("compare", false);
-                set_text("lock-word", "Locked and checked");
-                chat::tell("You compared the digits. Nobody is in between.");
+                tell("lock-word", say!("Locked and checked"));
+                chat::tell(say!("You compared the digits. Nobody is in between."));
             }
             "different" => {
                 self.say(&[BYE]);
@@ -140,7 +139,7 @@ impl App {
             Some((&ZAP, _)) if now() - self.struck > zap::LEAST_MS => {
                 self.struck = now();
                 zap::strike(self.speaker.as_ref().filter(|_| !self.quiet));
-                chat::tell("They zapped you");
+                chat::tell(say!("They zapped you"));
             }
             Some((&SHOT, _)) if now() - self.pictured > 1_000.0 => {
                 self.pictured = now();
@@ -148,7 +147,7 @@ impl App {
                 if let Some(speaker) = self.speaker.as_ref().filter(|_| !self.quiet) {
                     let _ = speaker.play(sound::CLICK);
                 }
-                chat::announce("They took a picture of the call");
+                chat::announce(say!("They took a picture of the call"));
             }
             Some((&FILM, film)) => {
                 if let Some((name, title, picture)) = tube::unpack(film) {
@@ -205,9 +204,9 @@ impl App {
 
     pub(super) fn show_quiet(&self) {
         let label = if self.quiet {
-            "Turn sounds on"
+            say!("Turn sounds on")
         } else {
-            "Turn sounds off"
+            say!("Turn sounds off")
         };
         press("hush", self.quiet, "i-sound", label);
     }
@@ -215,13 +214,13 @@ impl App {
     /// The other person's voice comes out somewhere else now.
     pub(super) fn show_way(&mut self, way: Way) {
         let (icon, words) = match way {
-            Way::Loud => ("#i-sound", "Loudspeaker"),
-            Way::Ear => ("#i-ear", "Speaker at the ear"),
-            Way::Head => ("#i-head", "Headset"),
+            Way::Loud => ("#i-sound", say!("Loudspeaker")),
+            Way::Ear => ("#i-ear", say!("Speaker at the ear")),
+            Way::Head => ("#i-head", say!("Headset")),
             Way::Free => return show("speaker", false),
         };
         show("speaker", true);
-        let label = format!("Sound: {words}. Change it");
+        let label = say!("Sound: {way}. Change it").with(&[("way", &words)]);
         set("speaker", "aria-label", &label);
         if let Ok(Some(picture)) = by_id::<Element>("speaker").query_selector("use") {
             let _ = picture.set_attribute("href", icon);
@@ -238,7 +237,7 @@ impl App {
         }
         tray::close();
         let Ok(picture) = shot::take(self.splashes.as_ref()).await else {
-            return chat::announce("This browser can’t take a picture.");
+            return chat::announce(say!("This browser can’t take a picture."));
         };
         shot::flash();
         if let Some(speaker) = self.speaker.as_ref().filter(|_| !self.quiet) {
@@ -248,13 +247,13 @@ impl App {
         let name = shot::name();
         let done = if phone::is_app() {
             if phone::save_picture(&name, &picture).await {
-                "Picture saved in your gallery"
+                say!("Picture saved in your gallery")
             } else {
-                "tailzap can’t save pictures here."
+                say!("tailzap can’t save pictures here.")
             }
         } else {
             save(&name, &picture).await;
-            "Picture saved in your downloads"
+            say!("Picture saved in your downloads")
         };
         chat::announce(done);
     }
@@ -266,7 +265,7 @@ impl App {
         self.zapped = now();
         zap::recharge();
         self.say(&[ZAP]);
-        chat::tell("You zapped them");
+        chat::tell(say!("You zapped them"));
     }
 
     // ---- Chat -------------------------------------------------------------------------------
@@ -320,7 +319,9 @@ impl App {
     pub(super) fn has_knocked(&mut self) {
         if self.stage == Stage::Call && now() - self.knocked > KNOCK_MS {
             self.knocked = now();
-            chat::announce("Someone else opened your link. They can’t get in: a call is for two.");
+            chat::announce(say!(
+                "Someone else opened your link. They can’t get in: a call is for two."
+            ));
         }
     }
 
@@ -386,29 +387,13 @@ async fn save(name: &str, content: &Blob) {
     if phone::is_app() {
         let done = phone::save(name, content).await;
         chat::tell(if done {
-            "Saved in your downloads."
+            say!("Saved in your downloads.")
         } else {
-            "tailzap can’t save this here."
+            say!("tailzap can’t save this here.")
         });
         return;
     }
-    let download = || -> Result<String> {
-        let address = Url::create_object_url_with_blob(content)?;
-        let link: HtmlAnchorElement = make("a", "", "")?.unchecked_into();
-        link.set_href(&address);
-        link.set_download(name);
-        by_id::<Element>("talk").append_child(&link)?;
-        link.click();
-        link.remove();
-        Ok(address)
-    };
-    if let Ok(address) = download() {
-        // The browser still needs it for a moment.
-        spawn_local(async move {
-            sleep(60_000).await;
-            let _ = Url::revoke_object_url(&address);
-        });
-    }
+    let _ = download(name, content);
 }
 
 /// The switch for still pictures shows what it is set to.
@@ -416,9 +401,9 @@ pub(super) fn show_calm() {
     let calm = settings::is_calm();
     page("calm", if calm { "yes" } else { "no" });
     let label = if calm {
-        "Let splashes move"
+        say!("Let splashes move")
     } else {
-        "Show splashes as still pictures"
+        say!("Show splashes as still pictures")
     };
     press("calm", calm, "i-moves", label);
 }

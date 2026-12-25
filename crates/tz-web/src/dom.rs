@@ -4,8 +4,11 @@ use js_sys::{Function, Promise};
 use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::{JsFuture, spawn_local};
 use web_sys::{
-    Document, Element, EventTarget, HtmlDialogElement, HtmlElement, HtmlVideoElement, Window,
+    Blob, Document, Element, EventTarget, HtmlAnchorElement, HtmlDialogElement, HtmlElement,
+    HtmlVideoElement, Url, Window,
 };
+
+use crate::language::{self, Say};
 
 /// Whatever a browser function may throw.
 pub type Result<T = (), E = JsValue> = std::result::Result<T, E>;
@@ -55,10 +58,10 @@ pub fn make(kind: &str, class: &str, text: &str) -> Result<Element> {
 }
 
 /// Shows a button as pressed or not.
-pub fn press(id: &str, pressed: bool, icon: &str, label: &str) {
+pub fn press(id: &str, pressed: bool, icon: &str, label: Say) {
     let button: Element = by_id(id);
     let _ = button.set_attribute("aria-pressed", if pressed { "true" } else { "false" });
-    let _ = button.set_attribute("aria-label", label);
+    language::label(id, label);
     if let Ok(Some(picture)) = button.query_selector("use") {
         let icon = if pressed {
             format!("#{icon}-off")
@@ -104,12 +107,20 @@ pub fn is_open(id: &str) -> bool {
 
 /// Closes the open one. Returns whether there was one.
 pub fn close_dialogs() -> bool {
-    let ids = ["direct", "settings", "safety", "about", "paste"];
+    let ids = ["settings", "safety", "about", "paste", "scan"];
     let any = ids.iter().any(|id| is_open(id));
     for id in ids {
         by_id::<HtmlDialogElement>(id).close();
     }
     any
+}
+
+/// What a click was meant for: the value of this attribute, at the element or around it.
+pub fn clicked(event: JsValue, name: &str) -> Option<String> {
+    let target = event.unchecked_into::<web_sys::Event>().target()?;
+    let place = target.dyn_into::<Element>().ok()?;
+    let button = place.closest(&format!("[{name}]")).ok()??;
+    button.get_attribute(name)
 }
 
 /// Listens to something until this is dropped.
@@ -153,6 +164,23 @@ impl Drop for Listener {
 pub fn is_calm() -> bool {
     let query = window().match_media("(prefers-reduced-motion: reduce)");
     query.ok().flatten().is_some_and(|query| query.matches())
+}
+
+/// Lets the browser save a file, as if the person had clicked on a link to it.
+pub fn download(name: &str, content: &Blob) -> Result {
+    let address = Url::create_object_url_with_blob(content)?;
+    let link: HtmlAnchorElement = make("a", "", "")?.unchecked_into();
+    link.set_href(&address);
+    link.set_download(name);
+    document().body().ok_or("no page")?.append_child(&link)?;
+    link.click();
+    link.remove();
+    // The browser still needs the address for a moment.
+    spawn_local(async move {
+        sleep(60_000).await;
+        let _ = Url::revoke_object_url(&address);
+    });
+    Ok(())
 }
 
 /// Waits for a browser function to finish.

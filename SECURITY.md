@@ -23,6 +23,7 @@ maintainers can read.
 | Your face | Things to wear are put on by your own device. Where your face is never leaves it, and nothing is stored |
 | Your files | Nothing is sent before the other person says yes. Names are cleaned, and files that can start a program come with a warning. A file is only ever saved or played, never opened |
 | Links to YouTube | The picture comes from your own tailzap server, which asks YouTube without saying who you are. The other person gets it from you, encrypted, and their device asks nobody |
+| QR codes | Read on your own device, with the camera or from a picture. The camera goes off as soon as a code is found, the window is closed, or you look at something else |
 | Pictures of the call | They are made on your device and saved there. The other person is told. Nobody can prevent a photo of a screen, so this is a courtesy and not a protection |
 | The page | A strict Content Security Policy: nothing from other sites, no inline code |
 
@@ -32,6 +33,7 @@ In the Android app also:
 |---|---|
 | The page | Every file comes from inside the app. Requests for anything else are refused, so the server can't hand out a changed page. The one exception is the picture for a YouTube link, which can't be anything but a picture |
 | Your clipboard | The app looks into it only when you press "Paste the link", and Android tells you |
+| Pictures of QR codes | Whoever has one can join your call. Android gives it only to the app that you pick, and tailzap forgets it the next time it starts |
 | Camera and microphone | Given to our own page only, and only after Android has asked you. If you close the small picture of a call, the call ends |
 | Everything else on the phone | The app has no permission for it. It is not part of backups, and it switches off what Google's browser part would report |
 
@@ -46,7 +48,7 @@ In the Android app also:
 - Whole calls in Chromium and Firefox, between separate networks behind routers. Every change is also tested in
   Chrome 141, the oldest version that can do this, and in 149.
 - The real Android app on an emulated phone, in calls with a browser: picture, sound, how loud it comes out of the
-  phone, the keys at its side, links and the whole screen.
+  phone, the keys at its side, links, QR codes and the whole screen.
 - A person in front of a wall in a colour that nothing else has. The other side looks at every single picture:
   with a background on, that colour never shows up, whatever the test breaks.
 - Files with lost pieces, and one of 900 MB across a change of keys: they arrive exactly as they were.

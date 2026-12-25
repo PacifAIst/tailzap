@@ -249,8 +249,11 @@ test("a file that is too large stays here", async () => {
 test("the Android app saves files, shares links and stays awake", async () => {
   // What the app offers to the page, as in android/.
   const app = () => {
-    window.told = { shared: [], calls: [], files: {} };
+    window.told = { shared: [], calls: [], files: {}, codes: [] };
     window.tailzapApp = {
+      language: () => window.told.language ?? "es",
+      speak: (name) => (window.told.language = name),
+      qr: (picture, share) => window.told.codes.push([atob(picture), share]) > 0,
       share: (text) => window.told.shared.push(text),
       copy: () => {},
       open: () => false,
@@ -270,10 +273,14 @@ test("the Android app saves files, shares links and stays awake", async () => {
   };
   const a = await open();
   await a.click("[data-do=start]");
-  await a.click("[data-do=direct-ok]");
   await a.waitForFunction(() => document.querySelector("#link").value.includes("#"));
   const b = await open(await a.inputValue("#link"), `(${spy})(); (${app})();`);
   await b.waitForSelector("[data-app=yes]");
+  // The app remembers the language, because every server's page has a memory of its own.
+  await until(b, "join");
+  assert.equal(await b.textContent("#join [data-do=join]"), "Entrar con vídeo");
+  await b.click("#speak-en");
+  assert.equal(await b.evaluate(() => window.told.language), "en");
   await b.click("[data-do=join]");
   await Promise.all([until(a, "call"), until(b, "call")]);
   const content = randomBytes(1_000_001);
@@ -340,10 +347,17 @@ test("the Android app saves files, shares links and stays awake", async () => {
   await back();
   await until(b, "home");
   await b.click("[data-do=start]");
-  if (await b.isVisible("#direct")) await b.click("[data-do=direct-ok]");
   await b.click("#share");
   const [shared] = await b.evaluate(() => window.told.shared);
   assert.equal(shared, await b.inputValue("#link"));
+  await b.click("[data-do=qr-copy]");
+  await b.waitForFunction(() => document.querySelector("#qr-copy").textContent === "Copied");
+  await b.click("[data-do=qr-share]");
+  await b.waitForFunction(() => window.told.codes.length === 2);
+  for (const [at, [picture, share]] of (await b.evaluate(() => window.told.codes)).entries()) {
+    assert.equal(picture.slice(1, 4), "PNG");
+    assert.equal(share, at === 1);
+  }
   await close(a, b);
 });
 

@@ -1,6 +1,6 @@
 # tailzap: build plan
 
-**Status, 24 December 2026: steps 1 to 10 are built and tested on computers. The Android app is built, but has not run on a phone yet. Next come real phones and the first deploy (step 8).**
+**Status, 25 December 2026: everything below is built and online, and calls work between real Android phones and browsers. Open: iPhones, battery use, and a review of the encryption by somebody else.**
 
 A mini TikTok for two: one-to-one video chat in the browser and as an Android app, with 3D splashes, face effects, backgrounds, voices and files. A opens the page and shares a link or QR code. B opens it and the video connects directly between them. In the browser there is nothing to install, and nobody needs an account. On top of WebRTC's own encryption we add a post-quantum layer whose keys change every 2 minutes.
 
@@ -96,19 +96,12 @@ root_n+1 = HKDF-SHA-512(salt = root_n, key = ss_mlkem | ss_x25519, info = "tailz
 - Preview addresses are switched off. With your own domain, switch off the `workers.dev` address too.
 - Every browser that can run tailzap supports TLS 1.3, so nobody is lost.
 
-## 6. STUN pop-up and settings
+## 6. Direct calls and settings
 
-> **Direct calls only**
->
-> tailzap connects the two of you directly, with no server in the middle. Some networks block that, and about 1 in 5 calls won't connect. If yours doesn't, try mobile data or another Wi-Fi, or add your own TURN server.
->
-> ☐ Don't show this again
->
-> [Add my server] [OK]
+Nothing stands between the start button and the link. A pop-up about direct calls did for a while, but it scared people more than it helped them.
 
-- A sees it before creating the first link. B never sees it before joining, so answering stays instant.
-- The tick is remembered on that device. The pop-up is also skipped when a TURN server is filled in.
-- If a call fails to connect within 10 s, a short message offers the same options, even with the tick.
+- The page "Extremely post-quantum privacy features" says at its end that about 1 in 5 calls can't connect, and what helps: mobile data, another Wi-Fi, or a TURN server of your own.
+- If a call doesn't connect within 30 s, the last page says so in one sentence, and leads to the settings.
 
 | Setting | Default |
 |---|---|
@@ -200,7 +193,7 @@ If a phone stops the sound thread, the own voice comes back after a few seconds,
 ```
 crates/tz-crypto   the protocol: keys, rounds, frames. No network, no clock
 crates/tz-cipher   the browser worker that holds the keys
-crates/tz-web      the page: camera, WebRTC, QR, pop-up, settings, sounds
+crates/tz-web      the page: camera, WebRTC, QR, languages, settings, sounds
 crates/tz-fx       drawing with WebGL2: splashes, things to wear, backgrounds
 crates/tz-signal   Cloudflare Worker and room
 crates/tz-wire     what these parts say to each other
@@ -213,7 +206,7 @@ vectors/           test values, and a second implementation in Python
 tests/             whole calls in real browsers and between separate networks
 ```
 
-Main crates: `libcrux-ml-kem` 0.0.13 (its core code is formally verified), `x25519-dalek` 3.0, `chacha20poly1305` 0.11, `hkdf` 0.13, `sha2` 0.11, `zeroize` 1.9, `wasm-bindgen`, `web-sys` 0.3 (needs the `web_sys_unstable_apis` flag for frame encryption), `worker` 0.9, `qrcodegen` 1.8. Built with Rust 1.97.
+Main crates: `libcrux-ml-kem` 0.0.13 (its core code is formally verified), `x25519-dalek` 3.0, `chacha20poly1305` 0.11, `hkdf` 0.13, `sha2` 0.11, `zeroize` 1.9, `wasm-bindgen`, `web-sys` 0.3 (needs the `web_sys_unstable_apis` flag for frame encryption), `worker` 0.9, `qrcodegen` 1.8 and `quircs` 0.10 for QR codes. Built with Rust 1.97.
 
 ## 9. Build order
 
@@ -223,13 +216,14 @@ Main crates: `libcrux-ml-kem` 0.0.13 (its core code is formally verified), `x255
 | 2 | `tz-signal` | Two clients swap sealed messages, a third is refused, a room expires, a TLS 1.2 client is refused | Done, in Cloudflare's runtime on one computer |
 | 3 | First call: link, QR, STUN, encrypted frames | Two computers on different networks hold a call. A wrong link shows a clear error | Done, between two networks behind routers in a lab |
 | 4 | Rotation and reconnect | A 30-minute call rotates every 2 minutes without a freeze and survives a switch from Wi-Fi to mobile data | Done |
-| 5 | STUN pop-up, TURN fields, test button, relay only | The tick is remembered. A call works with direct connections blocked | Done |
+| 5 | TURN fields, test button, relay only | A call works with direct connections blocked | Done |
 | 6 | Look, 8 splashes, floating text | Both screens show the same splash. 50 splashes in a row don't freeze the call | Done |
 | 7 | 12 face effects | Items stay in place when the head turns. At least 24 pictures per second on a mid-range phone | Built. Items stay in place. The speed on phones is still to be measured |
 | 8 | Phones, page hardening, README, SECURITY.md, deploy | Works on iPhone Safari and Android Chrome. VP9 battery use is measured against VP8 | Online. Open: iPhone, battery |
 | 9 | Start without video, zap, backgrounds, voices, chat panel, files | With a background on, no picture ever shows the room. Files arrive exactly as they were. Every voice has the right pitch on the other side | Done |
 | 10 | Android app | Installs and starts on Android 10 and 16, and holds a call with a browser | Done on emulated phones with Android 16 and 17. Open: Android 10, and more real phones |
 | 11 | Louder voice in the app, whole screen, picture of the call, YouTube, films and songs in the chat, new splashes | A phone with its music at zero still plays the other person | Done |
+| 12 | Four languages, QR codes that are scanned, copied and shared, a smaller start page, no pop-up | One tap changes every text. Nobody has to scroll on the start page, on any usual screen and in any language | Done |
 
 Later: screen sharing, more effects, saving a short clip if both people agree.
 

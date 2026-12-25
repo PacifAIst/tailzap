@@ -2,6 +2,11 @@
 @font-face { font-family: "Mochiy Pop One"; src: url("fonts/mochiy-pop-one.woff2") format("woff2"); font-display: swap; }
 @font-face { font-family: "M PLUS Rounded"; src: url("fonts/m-plus-rounded-500.woff2") format("woff2"); font-weight: 500; font-display: swap; }
 @font-face { font-family: "M PLUS Rounded"; src: url("fonts/m-plus-rounded-800.woff2") format("woff2"); font-weight: 800; font-display: swap; }
+/* A browser only loads these when someone reads the page in Japanese or Chinese. */
+@font-face { font-family: "Mochiy Pop One JA"; src: url("fonts/mochiy-pop-one-ja.woff2") format("woff2"); font-display: swap; }
+@font-face { font-family: "M PLUS Rounded JA"; src: url("fonts/m-plus-rounded-ja-500.woff2") format("woff2"); font-weight: 500; font-display: swap; }
+@font-face { font-family: "M PLUS Rounded JA"; src: url("fonts/m-plus-rounded-ja-800.woff2") format("woff2"); font-weight: 800; font-display: swap; }
+@font-face { font-family: "ZCOOL KuaiLe"; src: url("fonts/zcool-kuaile-zh.woff2") format("woff2"); font-display: swap; }
 
 :root {
   --field: #2b3cff;
@@ -13,6 +18,9 @@
   --stop: #e3122d;
   --give: #1f8a57;
   --pop: "Mochiy Pop One", "M PLUS Rounded", system-ui, sans-serif;
+  --text: "M PLUS Rounded", system-ui, sans-serif;
+  /* The unit of the pages with words. In a small window it gets smaller, so that nobody has to scroll. */
+  --u: clamp(.82px, min(100vw / 390, 100dvh / 700), 1.08px);
   --edge: max(22px, env(safe-area-inset-left));
   /* The bars of the phone. Our app tells how high they are, because Android doesn't always. */
   --top: max(18px, 8px + max(env(safe-area-inset-top), var(--bar-top, 0px)));
@@ -22,17 +30,29 @@
   --chat: min(58dvh, 520px);
   color-scheme: light;
 }
+:root:lang(ja) {
+  --pop: "Mochiy Pop One", "Mochiy Pop One JA", "Hiragino Maru Gothic ProN", system-ui, sans-serif;
+  --text: "M PLUS Rounded", "M PLUS Rounded JA", "Hiragino Sans", "Noto Sans JP", "Yu Gothic UI", system-ui, sans-serif;
+}
+:root:lang(zh) {
+  --pop: "Mochiy Pop One", "ZCOOL KuaiLe", "PingFang SC", "Microsoft YaHei UI", system-ui, sans-serif;
+  --text: "M PLUS Rounded", "PingFang SC", "Noto Sans SC", "Noto Sans CJK SC", "Microsoft YaHei UI", system-ui, sans-serif;
+}
 
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html { height: 100%; -webkit-text-size-adjust: 100%; }
 body {
   margin: 0; min-height: 100%; background: var(--field); color: #fff;
-  font: 500 18px/1.5 "M PLUS Rounded", system-ui, sans-serif;
+  font: 500 18px/1.5 var(--text);
   overscroll-behavior: none; -webkit-tap-highlight-color: transparent;
 }
 h1, h2, h3 { font-family: var(--pop); font-weight: 400; margin: 0; text-wrap: balance; }
-h1 { font-size: clamp(44px, 12.5vw, 88px); line-height: 1.04; }
+h1 { font-size: calc(37 * var(--u)); line-height: 1.06; }
+/* Japanese has no spaces. Its short texts say where a new line may start, and some browsers find such places
+   themselves. */
+:lang(ja) :is(h1, h2, h3, .big, .link, .badges li) { word-break: keep-all; overflow-wrap: anywhere; }
+:lang(ja) :is(h1, h2, h3, .big, .link, .badges li) { word-break: auto-phrase; }
 h2 { font-size: 25px; line-height: 1.2; }
 h3 { font-size: 20px; line-height: 1.2; }
 p { margin: 0; }
@@ -67,10 +87,12 @@ body:not([data-app]) .in-app, body[data-app] .in-web { display: none !important;
   background: rgb(0 0 0 / .42); color: #fff; backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
   transition: transform .12s, background-color .15s;
 }
-:is(.round, .plain, .donate, .badges, .hint, .facts, .safe, .file, #paste-clip) > svg {
-  width: 27px; height: 27px; flex: none; fill: none; stroke: currentColor; stroke-width: 2.3; stroke-linecap: round; stroke-linejoin: round;
+:is(.round, .plain, .small, .donate, .badges, .hint, .facts, .safe, .file, #paste-clip) > svg {
+  width: var(--icon, 27px); height: var(--icon, 27px); flex: none; fill: none; stroke: currentColor; stroke-width: 2.3; stroke-linecap: round; stroke-linejoin: round;
 }
-.badges svg { width: 24px; height: 24px; flex: none; fill: none; stroke: var(--zap); stroke-width: 2.3; stroke-linecap: round; stroke-linejoin: round; }
+.badges svg { width: calc(20 * var(--u)); height: calc(20 * var(--u)); flex: none; fill: none; stroke: var(--zap); stroke-width: 2.3; stroke-linecap: round; stroke-linejoin: round; }
+.icons .gap { stroke: var(--deep); stroke-width: 7; }
+.icons .thin { stroke-width: 1.7; }
 .facts svg { width: 27px; height: 27px; flex: none; fill: none; stroke: var(--field); stroke-width: 2.3; stroke-linecap: round; stroke-linejoin: round; }
 .round[aria-pressed="true"], .fun .round[aria-expanded="true"] { background: #fff; color: #000; }
 /* The ring shows how loud you are: --voice goes from 0 to 1 */
@@ -82,9 +104,8 @@ body:not([data-app]) .in-app, body[data-app] .in-web { display: none !important;
 .round.stop svg { fill: currentColor; stroke: none; width: 31px; height: 31px; }
 .donate {
   display: inline-flex; align-items: center; gap: 7px; background: var(--give); color: #fff; font-weight: 800; font-size: 16px; line-height: 1;
-  padding: 11px 16px 11px 13px; border-radius: 12px; text-decoration: none; flex: none;
+  padding: 11px 16px 11px 13px; border-radius: 12px; text-decoration: none; flex: none; --icon: 20px;
 }
-.donate svg { width: 20px; height: 20px; }
 
 /* Which part shows */
 main > section, .top, .tail, .frame, .deck, #call { display: none; }
@@ -97,46 +118,72 @@ main > section, .top, .tail, .frame, .deck, #call { display: none; }
 
 /* Home, join and the end of a call: words on the left, the tail below them */
 .top {
-  position: absolute; inset: 0 0 auto; z-index: 3; padding: var(--top) 14px 0 var(--edge); gap: 6px;
-  align-items: center; pointer-events: none;
+  position: absolute; inset: 0 0 auto; z-index: 3; padding: var(--top) var(--edge) 0; gap: calc(7 * var(--u)) 6px;
+  align-items: center; flex-wrap: wrap; pointer-events: none;
 }
 .top > * { pointer-events: auto; }
-.name { font-family: var(--pop); font-size: 27px; flex: 1; }
+.top .round { width: 44px; height: 44px; margin-right: -10px; --icon: 24px; }
+.top .donate { font-size: 13px; padding: 10px 13px 10px 10px; border-radius: 10px; gap: 6px; --icon: 17px; }
+.name { font-family: var(--pop); font-size: 21px; flex: 1; }
+/* One tap for each language. On phones they are in a line of their own. */
+.languages { display: flex; order: 1; background: var(--deep); border-radius: 99px; padding: 3px; }
+.languages button { min-height: 32px; padding: 0 12px; border-radius: 99px; font-weight: 800; font-size: 13px; line-height: 1; white-space: nowrap; }
+.languages [aria-pressed="true"] { background: #fff; color: #000; }
 .tail { position: fixed; right: -22px; bottom: 0; height: min(53dvh, 150vw); width: auto; pointer-events: none; overflow: visible; }
 .tail .fur, .tail .rings { fill: none; stroke: var(--fur); stroke-width: 70; stroke-linecap: round; }
 .tail .rings { stroke: var(--ring); stroke-linecap: butt; stroke-dasharray: 26 54; stroke-dashoffset: -30; }
 .tail .tip path { fill: var(--zap); stroke: var(--zap); stroke-width: 12; stroke-linejoin: round; }
 :is(#home, #join, #over, #old, #server) {
-  position: relative; z-index: 2; min-height: 100dvh; padding: calc(var(--top) + 74px) var(--edge) var(--bottom);
+  position: relative; z-index: 2; min-height: 100dvh; padding: calc(var(--top) + 82px + 2.6dvh) var(--edge) var(--bottom);
+  font-size: calc(15.2 * var(--u));
 }
-:is(#home, #join, #over, #old, #server) > p { max-width: 15.5em; margin: 14px 0 22px; font-size: 20px; }
-:is(#home, #join, #over, #server) > .link { display: block; margin-top: 8px; padding-left: 0; }
-.starts { display: grid; gap: 12px; justify-items: start; }
-.badges { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; max-width: 430px; margin-top: 24px; }
-.badges li { display: flex; align-items: center; gap: 9px; background: var(--deep); border-radius: 16px; padding: 10px 11px; font-weight: 800; font-size: 15px; line-height: 1.25; }
-.badges + .link { font-size: 17px; }
+:is(#home, #join, #over, #old, #server) > p { max-width: 24em; margin: calc(9 * var(--u)) 0 calc(15 * var(--u)); }
+:is(#home, #join, #over, #server) .link { display: block; text-align: left; padding: calc(10 * var(--u)) 0; min-height: 40px; }
+:is(#home, #join, #over, #server) .big { font-size: calc(15.6 * var(--u)); padding: calc(13 * var(--u)) calc(21 * var(--u)); min-height: 44px; }
+:is(#home, #join) .big.hollow { gap: calc(8 * var(--u)); padding: calc(9 * var(--u)) calc(19 * var(--u)) calc(9 * var(--u)) calc(14 * var(--u)); }
+:is(#home, #join) .big.hollow .logo { width: calc(22 * var(--u)); height: calc(22 * var(--u)); }
+.starts { display: grid; gap: calc(9 * var(--u)); justify-items: start; }
+.others { display: flex; flex-wrap: wrap; column-gap: calc(18 * var(--u)); margin-top: calc(5 * var(--u)); }
+.others .link { display: flex !important; align-items: center; gap: calc(6 * var(--u)); }
+.others svg { width: calc(18 * var(--u)); height: calc(18 * var(--u)); flex: none; fill: none; stroke: var(--zap); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+/* Squares with what everybody should know at once */
+.badges { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: calc(6 * var(--u)); max-width: calc(460 * var(--u)); margin-top: calc(9 * var(--u)); }
+.badges li {
+  display: flex; align-items: center; gap: calc(6 * var(--u)); background: var(--deep); border-radius: calc(12 * var(--u)); min-height: calc(44 * var(--u));
+  padding: calc(5 * var(--u)) calc(7 * var(--u)); font-weight: 800; font-size: max(11px, 12 * var(--u)); line-height: 1.2; hyphens: manual;
+}
 
 /* On phones, the tail comes from behind the badges, and its tip shows beside the buttons */
+.starts + .badges { margin-top: calc(16 * var(--u)); }
 @media (max-width: 759px) and (orientation: portrait) {
-  .tail { top: 300px; bottom: auto; right: -96px; height: 520px; }
-  [data-stage="join"] .tail { top: 350px; }
+  :root { --edge: max(18px, env(safe-area-inset-left)); }
+  .tail { top: calc(148px + 8dvh); bottom: auto; right: -120px; height: 520px; }
+  [data-stage="join"] .tail { top: calc(190px + 8dvh); }
 }
 @media (min-width: 760px) {
-  :is(#home, #join, #over, #old, #server) { padding-left: 9vw; padding-top: max(16vh, 120px); }
-  :is(#home, #join, #over, #old, #server) h1 { max-width: 7.6em; }
+  :root { --u: clamp(.82px, 100dvh / 600, 1.1px); }
+  :is(#home, #join, #over, #old, #server) { padding-left: 9vw; padding-top: calc(var(--top) + 44px + 9dvh); }
+  :is(#home, #join, #over, #old, #server) > p { margin-top: calc(14 * var(--u)); }
+  h1 { font-size: calc(61 * var(--u)); max-width: 7.6em; }
   .starts { grid-auto-flow: column; justify-content: start; }
-  .top { padding-left: 9vw; padding-right: 4vw; }
+  #join h1 { max-width: 9.6em; }
+  #home .badges { grid-template-columns: repeat(4, minmax(0, 1fr)); max-width: calc(560 * var(--u)); }
+  .top { padding-left: 9vw; padding-right: 4vw; column-gap: 10px; }
+  .languages { order: 0; }
   .tail { right: 9vw; height: 88vh; }
 }
-@media (max-height: 560px) and (orientation: landscape) {
-  h1 { font-size: 38px; }
-  :is(#home, #join, #over, #old, #server) { padding-top: 74px; }
-  .starts { grid-auto-flow: column; justify-content: start; }
-  .tail { right: 5vw; height: 82dvh; }
+@media (min-width: 760px) and (max-width: 1099px) { .tail { right: 2vw; } }
+@media (min-width: 1100px) {
+  #home .badges { grid-template-columns: repeat(6, minmax(0, 1fr)); max-width: calc(840 * var(--u)); }
 }
-@media (max-width: 380px) {
-  .donate { font-size: 15px; padding: 10px 12px 10px 10px; }
-  .badges li { font-size: 14px; padding: 9px; gap: 7px; }
+@media (max-height: 560px) and (orientation: landscape) {
+  h1 { font-size: 30px; max-width: none; }
+  :is(#home, #join, #over, #old, #server) { padding-top: calc(var(--top) + 50px); }
+  :is(#home, #join, #over, #old, #server) > p { margin-top: 5px; margin-bottom: 11px; }
+  .starts { grid-auto-flow: column; justify-content: start; }
+  .languages { order: 0; }
+  .badges, #home .badges { grid-template-columns: repeat(6, minmax(0, 1fr)); max-width: 740px; margin-top: 4px; }
+  .tail { right: 5vw; height: 82dvh; }
 }
 
 /* The two people */
@@ -353,9 +400,6 @@ li.has-film > a:not(.film) { display: none; }
   .fun .round { width: 48px; height: 48px; } .zap { width: 58px; height: 58px; }
   [data-stage="call"] .me { width: 84px; height: 126px; border-radius: 18px; }
   .compare, .note { max-width: min(300px, calc(100% - 124px)); }
-  :is(#home, #join) h1 { font-size: 40px; } :is(#home, #join) > p { margin: 10px 0 16px; font-size: 18px; }
-  .tail { top: 236px; } [data-stage="join"] .tail { top: 276px; }
-  .big { padding: 14px 24px; } .big.hollow { padding: 10px 22px 10px 14px; } .badges { margin-top: 16px; }
 }
 /* No room beside the own picture, so the buttons go above it */
 @media (max-height: 860px) and (max-width: 759px) and (orientation: portrait) {
@@ -404,7 +448,9 @@ li.has-film > a:not(.film) { display: none; }
 #share { flex: 1; } #share:not([hidden]) ~ #link { display: none; }
 #share:not([hidden]) ~ #copy { background: none; box-shadow: inset 0 0 0 2px #000; padding: 17px 22px; }
 figure { margin: 16px 0 6px; display: flex; align-items: center; gap: 18px; }
-figcaption { font-size: 17px; line-height: 1.4; }
+figcaption { font-size: 16px; line-height: 1.35; display: flex; flex-wrap: wrap; gap: 8px; }
+figcaption p { flex-basis: 100%; text-wrap: balance; }
+figcaption .small { display: flex; align-items: center; gap: 6px; font-size: 14px; line-height: 1.2; padding: 8px 13px 8px 10px; min-height: 38px; --icon: 18px; }
 #qr { width: 148px; height: 148px; flex: none; }
 #status { font-weight: 800; margin-top: 12px; }
 .hint { display: flex; align-items: center; gap: 10px; font-size: 16px; line-height: 1.35; }
@@ -435,7 +481,8 @@ figcaption { font-size: 17px; line-height: 1.4; }
 /* Windows */
 dialog { border: 0; border-radius: 30px; padding: 28px; width: min(460px, calc(100vw - 28px)); max-height: calc(100dvh - 28px); overflow: auto; color: #000; background: #fff; }
 dialog::backdrop { background: rgb(9 14 92 / .62); }
-dialog p { margin-top: 12px; }
+dialog { font-size: 16.5px; line-height: 1.45; } dialog h2 { font-size: 23px; }
+dialog p { margin-top: 10px; }
 dialog h3 { margin-top: 24px; }
 dialog label { display: block; margin-top: 14px; font-weight: 800; font-size: 16px; }
 dialog input:not([type="checkbox"]) { display: block; width: 100%; margin-top: 5px; height: 48px; border: 2px solid #000; border-radius: 15px; padding: 0 14px; font-weight: 500; font-size: 17px; }
@@ -447,8 +494,18 @@ dialog .test { align-items: center; margin-top: 14px; }
 .problem { color: var(--stop); font-weight: 800; } .problem:empty { display: none; }
 .code { font-family: var(--pop); font-size: 54px; line-height: 1; color: var(--field); margin-top: 20px; font-variant-numeric: tabular-nums; }
 .facts { display: grid; gap: 14px; margin-top: 22px; } .facts li { display: flex; gap: 13px; }
-.facts strong, .facts span { display: block; } .facts strong { font-weight: 800; line-height: 1.3; } .facts span { font-size: 16px; line-height: 1.4; }
+.facts strong, .facts span { display: block; } .facts strong { font-weight: 800; line-height: 1.3; } .facts span { font-size: 15px; line-height: 1.4; }
+.points { list-style: disc; margin-top: 10px; padding-left: 20px; font-size: 15px; line-height: 1.4; } .points li { margin-top: 7px; } .points ::marker { color: var(--field); }
+.legal { font-size: 15px; } .legal a { display: inline-block; margin-right: 14px; }
 dialog h2:focus { outline: none; }
+/* What the camera sees, while it looks for a QR code. The code is read in the middle, so only that shows. */
+#scan { width: min(420px, 52dvh + 56px, 100vw - 28px); }
+.finder { position: relative; aspect-ratio: 1; margin-top: 16px; border-radius: 24px; overflow: hidden; background: var(--deep); color: #fff; }
+.finder video { display: block; width: 100%; height: 100%; object-fit: cover; }
+.finder video[data-mirror="yes"] { transform: scaleX(-1); }
+.finder svg { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke: var(--zap); stroke-width: 2.6; stroke-linecap: round; }
+.finder p { position: absolute; left: 14px; right: 14px; bottom: 14px; margin: 0; padding: 9px 14px; border-radius: 16px; background: rgb(0 0 0 / .66); font-weight: 800; font-size: 16px; line-height: 1.35; text-align: center; }
+.finder p:empty { display: none; }
 dialog :focus-visible, .sheet :focus-visible { outline-color: var(--field); }
 #server form { display: flex; flex-wrap: wrap; gap: 12px; max-width: 460px; }
 #server input { flex: 1 1 220px; min-width: 0; height: 58px; border: 0; border-radius: 99px; padding: 0 22px; background: #fff; color: #000; }

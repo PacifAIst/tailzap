@@ -40,6 +40,13 @@ pub fn share(text: &str) -> bool {
     call("share", &[text.into()]).is_ok()
 }
 
+/// Shares a picture of a QR code, or copies it. Returns whether that worked.
+pub async fn qr(picture: &Blob, share: bool) -> bool {
+    let text = as_text(picture).await;
+    text.and_then(|text| call("qr", &[text.into(), share.into()]))
+        .is_ok_and(|done| done.is_truthy())
+}
+
 /// Copies something. Pages inside an app are not always allowed to.
 pub fn copy(text: &str) -> bool {
     call("copy", &[text.into()]).is_ok()
@@ -57,6 +64,17 @@ pub fn server() -> String {
 /// person has typed is an address.
 pub fn use_server(typed: &str) -> bool {
     call("useServer", &[typed.into()]).is_ok_and(|done| done.is_truthy())
+}
+
+/// The language that the person has chosen in the app, whatever server it uses now.
+pub fn language() -> Option<String> {
+    let name = call("language", &[]).ok()?.as_string()?;
+    (!name.is_empty()).then_some(name)
+}
+
+/// Lets the app say its own few words in this language too.
+pub fn speak(language: &str) {
+    let _ = call("speak", &[language.into()]);
 }
 
 /// Opens a link that came by message. Returns whether it is one of ours.
@@ -140,15 +158,19 @@ async fn write(place: Result<JsValue>, content: &Blob) -> Result<bool> {
     let mut at = 0.0;
     while at < content.size() {
         let part = content.slice_with_f64_and_f64(at, (at + PART).min(content.size()))?;
-        let bytes = Uint8Array::new(&wait(part.array_buffer()).await?);
-        // The way into the app only carries text.
-        let text = window().btoa(&letters(&bytes.to_vec()))?;
+        let text = as_text(&part).await?;
         if !call("write", &[file.clone(), text.into()])?.is_truthy() {
             return Ok(false);
         }
         at += PART;
     }
     Ok(call("end", &[file])?.is_truthy())
+}
+
+/// The way into the app only carries text.
+async fn as_text(content: &Blob) -> Result<String> {
+    let bytes = Uint8Array::new(&wait(content.array_buffer()).await?);
+    window().btoa(&letters(&bytes.to_vec()))
 }
 
 /// Every byte as one character, which is what `btoa` wants.

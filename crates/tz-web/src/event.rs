@@ -9,6 +9,7 @@ use web_sys::File;
 
 use crate::booth::Booth;
 use crate::film::Film;
+use crate::language::Say;
 use crate::media::{Media, Picture, Problem};
 use crate::phone::Way;
 use crate::{call, mirror, server};
@@ -56,7 +57,13 @@ pub enum Event {
     /// The picture of a film that this person has sent a link to.
     Film(Film),
     /// Whether the TURN server in the settings works.
-    TurnTested(&'static str),
+    TurnTested(Say),
+    /// The camera for reading a QR code is on.
+    Scan(Result<Picture, Problem>),
+    /// What a QR code in front of the camera says.
+    Scanned(String),
+    /// What the QR code in a picture says, if there is one.
+    ScannedPicture(Option<String>),
 }
 
 /// Puts news into the queue.

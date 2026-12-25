@@ -4,6 +4,7 @@ description = "Finds a face in the camera picture and follows it, and cuts peopl
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
+authors.workspace = true
 license = "AGPL-3.0-only AND Apache-2.0"
 repository.workspace = true
 

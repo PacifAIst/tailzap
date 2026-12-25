@@ -13,7 +13,8 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
-    <!-- Android asks you about both, at your first call. A call without video never asks for the camera. -->
+    <!-- Android asks you about both, at your first call. A call without video never asks for the camera, and
+         a QR code never for the microphone. -->
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
@@ -74,5 +75,12 @@
             android:exported="false"
             android:foregroundServiceType="camera|microphone"
             android:stopWithTask="true" />
+
+        <!-- Hands the picture of a QR code to the one app that the person has chosen, and to no other. -->
+        <provider
+            android:name=".Shelf"
+            android:authorities="io.github.pacifaist.tailzap.shelf"
+            android:exported="false"
+            android:grantUriPermissions="true" />
     </application>
 </manifest>

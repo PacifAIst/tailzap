@@ -81,7 +81,6 @@ for (const strict of [false, true]) {
       pages = [a];
       await settle(a, ofA);
       await a.click("[data-do=start]");
-      if (await a.isVisible("#direct")) await a.click("[data-do=direct-ok]");
       await a.waitForFunction(() => document.querySelector("#link").value.includes("#"));
       const b = await person(homes[1], await a.inputValue("#link"), { before: spy });
       pages.push(b);
@@ -100,7 +99,7 @@ for (const strict of [false, true]) {
       test("a direct call is impossible, and the page says so", async () => {
         const [a, b] = await ring();
         await Promise.all([until(a, "over", 45_000), until(b, "over", 45_000)]);
-        assert.equal(await a.textContent("#over-title"), "Your networks block direct calls.");
+        assert.equal(await a.textContent("#over-title"), "Your networks don’t let you connect.");
       });
 
       test("a TURN server on one side is enough", async () => {

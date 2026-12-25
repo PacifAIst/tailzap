@@ -1,8 +1,10 @@
 //! The page as a whole: what happens after a tap, a message or a lost connection.
 //!
-//! This file is about getting together and staying together. `studio` changes the own picture and
-//! sound, and `talk` is what the two people do with each other: messages, files, splashes and zaps.
+//! This file is about getting together and staying together. `link` brings links in and out, `studio`
+//! changes the own picture and sound, and `talk` is what the two people do with each other: messages,
+//! files, splashes and zaps.
 
+mod link;
 mod studio;
 mod talk;
 
@@ -10,7 +12,7 @@ use std::cell::Cell;
 use std::rc::Rc;
 
 use futures_util::StreamExt as _;
-use tz_crypto::{Entropy as _, LinkError, LinkSecret, SystemEntropy};
+use tz_crypto::{Entropy as _, LinkSecret, SystemEntropy};
 use tz_wire::keys::{Order, Report};
 use tz_wire::room::closed;
 use tz_wire::voice::Voice;
@@ -18,32 +20,32 @@ use wasm_bindgen::prelude::Closure;
 use wasm_bindgen::{JsCast, JsValue};
 use wasm_bindgen_futures::spawn_local;
 use web_sys::{
-    Element, File, FileList, HtmlElement, HtmlInputElement, HtmlVideoElement, ResizeObserver,
-    RtcPeerConnectionState, RtcSdpType, ShareData, WakeLockType,
+    File, FileList, HtmlElement, HtmlInputElement, HtmlVideoElement, ResizeObserver,
+    RtcPeerConnectionState, RtcSdpType, WakeLockType,
 };
 
 use crate::booth::Booth;
 use crate::call::{self, Call, Own};
 use crate::dom::{
-    Listener, Result, by_id, close_dialogs, document, has, is_open, is_touch, now, open_dialog,
-    page, play, set, set_text, show, sleep, style, wait, window,
+    Listener, Result, by_id, clicked, close_dialogs, document, has, is_open, is_touch, now,
+    open_dialog, page, play, set, set_text, show, sleep, style, wait, window,
 };
 use crate::event::{Event, Events};
 use crate::files::Files;
 use crate::keys::Keys;
+use crate::language::{self, Say, say, tell};
 use crate::media::{self, Media, Problem};
 use crate::mirror::Mirror;
 use crate::over::Reason;
 use crate::phone::{Busy, Way};
+use crate::scan::{self, Scan};
 use crate::server::{self, Server};
 use crate::settings::{self, Settings};
 use crate::sound::Speaker;
 use crate::splash::Splashes;
-use crate::{chat, full, phone, qr, tail, tray, turn, zap};
+use crate::{chat, full, phone, tail, tray, turn, zap};
+use link::Link;
 
-/// Where the link is kept until the tab is closed, so that reloading the page doesn't lose it.
-const LINK: &str = "tailzap.link";
-const MINE: &str = "tailzap.mine";
 const DEVICE: &str = "tailzap.device";
 
 /// Say that it takes long, and give up.
@@ -75,12 +77,6 @@ enum Stage {
     Invite,
     Call,
     Over,
-}
-
-struct Link {
-    secret: LinkSecret,
-    /// Made here, not received.
-    mine: bool,
 }
 
 #[allow(
@@ -151,7 +147,7 @@ struct App {
     dark: bool,
     front: bool,
     /// Something is wrong with the own picture or voice.
-    trouble: &'static str,
+    trouble: Option<Say>,
     /// Changes the own picture, once the person has asked for that.
     mirror: Option<Mirror>,
     /// When the mirror had to be made again.
@@ -163,6 +159,8 @@ struct App {
     opening: bool,
     /// For how many seconds the browser has stopped the changed voice.
     asleep: u32,
+    /// The camera looks for a QR code.
+    scan: Option<Scan>,
     /// Whether anybody still wants to know how loud the other person is.
     listening: Rc<Cell<bool>>,
     /// In which call this person's own loudness is measured.
@@ -176,7 +174,15 @@ struct App {
 /// Runs the page until it is closed.
 pub async fn run() {
     phone::start();
+    language::start();
     tail::start();
+    // This works also when nothing else does any more.
+    Listener::new(&document(), "click", |event| {
+        if clicked(event, "data-do").as_deref() == Some("reload") {
+            let _ = window().location().reload();
+        }
+    })
+    .forever();
     if !supported() {
         return page("stage", "old");
     }
@@ -231,7 +237,7 @@ fn supported() -> bool {
 fn ask_for_server() {
     let server = phone::server();
     by_id::<HtmlInputElement>("server-name").set_value(&server);
-    set_text("server-problem", "");
+    tell("server-problem", None);
     show("server-back", !server.is_empty());
     page("stage", "server");
 }
@@ -240,11 +246,7 @@ fn ask_for_server() {
 fn listen(events: &Events) {
     let send = events.clone();
     Listener::new(&document(), "click", move |event| {
-        let target = event.unchecked_into::<web_sys::Event>().target();
-        let button = target
-            .and_then(|target| target.dyn_into::<Element>().ok())
-            .and_then(|element| element.closest("[data-do]").ok()?);
-        if let Some(name) = button.and_then(|button| button.get_attribute("data-do")) {
+        if let Some(name) = clicked(event, "data-do") {
             send.send(Event::Do(name));
         }
     })
@@ -311,6 +313,7 @@ fn listen(events: &Events) {
     .forever();
     let send = events.clone();
     Listener::new(&window(), "hashchange", move |_| send.send(Event::Address)).forever();
+    scan::listen(events);
     listen_for_files(events);
     follow_the_keyboard();
     fit_the_pictures();
@@ -477,13 +480,14 @@ impl App {
             muted: false,
             dark: false,
             front: true,
-            trouble: "",
+            trouble: None,
             mirror: None,
             renewed: f64::MIN,
             booth: None,
             voice: None,
             opening: false,
             asleep: 0,
+            scan: None,
             listening: Rc::default(),
             speaking: Rc::default(),
             unheard: None,
@@ -496,10 +500,20 @@ impl App {
             Event::Do(name) => self.act(&name).await,
             Event::Typed(text) => self.type_text(text.trim()),
             Event::Address => self.arrive(),
-            Event::Pasted(text) => has_pasted(text.as_deref()),
-            Event::Away => self.show_plain(true).await,
+            Event::Pasted(text) => link::has_pasted(text.as_deref()),
+            Event::Scan(answer) => self.has_scanner(answer),
+            Event::Scanned(text) => self.has_scanned(&text),
+            Event::ScannedPicture(text) => self.has_scanned_picture(text.as_deref()),
+            Event::Away => {
+                // Nobody sees what the camera sees any more, so it goes off.
+                self.scan = None;
+                self.show_plain(true).await;
+            }
             Event::Back(away) => {
                 self.show_plain(false).await;
+                if is_open("scan") {
+                    self.look_for_a_code();
+                }
                 if let Some(booth) = &self.booth {
                     booth.wake();
                 }
@@ -528,97 +542,9 @@ impl App {
             Event::Way(way) => self.show_way(way),
             Event::Film(film) => self.has_film(&film),
             Event::TurnTested(result) => {
-                set_text("test-result", result);
+                tell("test-result", result);
             }
         }
-    }
-
-    // ---- Links ------------------------------------------------------------------------------
-
-    /// The page was opened, or another link was opened in this tab.
-    fn arrive(&mut self) {
-        let place = window().location();
-        let fragment = place.hash().unwrap_or_default();
-        let fragment = fragment.trim_start_matches('#');
-        if fragment.is_empty() {
-            match Self::kept_link() {
-                Some(link) if link.mine => {
-                    self.link = Some(link);
-                    self.enter();
-                }
-                Some(link) => {
-                    self.link = Some(link);
-                    self.go(Stage::Join);
-                }
-                None if self.stage == Stage::Home => self.go(Stage::Home),
-                None => {}
-            }
-            return;
-        }
-        // The secret must not stay in the address bar, where others could see or copy it.
-        let clean = place.pathname().unwrap_or_else(|_| "/".to_owned());
-        if let Ok(history) = window().history() {
-            let _ = history.replace_state_with_url(&JsValue::NULL, "", Some(&clean));
-        }
-        self.leave();
-        // The page behind a window has changed, so nobody would notice.
-        close_dialogs();
-        match LinkSecret::from_fragment(fragment) {
-            Ok(secret) => {
-                self.keep_link(Link {
-                    secret,
-                    mine: false,
-                });
-                self.go(Stage::Join);
-            }
-            Err(LinkError::Damaged) => self.end(Reason::Damaged),
-            Err(LinkError::Newer) => self.end(Reason::Newer),
-        }
-    }
-
-    fn kept_link() -> Option<Link> {
-        let place = settings::session()?;
-        let secret = LinkSecret::from_fragment(&place.get_item(LINK).ok()??).ok()?;
-        Some(Link {
-            secret,
-            mine: place.get_item(MINE).ok()?.is_some(),
-        })
-    }
-
-    fn keep_link(&mut self, link: Link) {
-        if let Some(place) = settings::session() {
-            let _ = place.set_item(LINK, &link.secret.to_fragment());
-            let _ = if link.mine {
-                place.set_item(MINE, "1")
-            } else {
-                place.remove_item(MINE)
-            };
-        }
-        self.tries = 0;
-        self.link = Some(link);
-    }
-
-    fn forget_link(&mut self) {
-        if let Some(place) = settings::session() {
-            let _ = place.remove_item(LINK);
-            let _ = place.remove_item(MINE);
-        }
-        self.link = None;
-    }
-
-    /// The whole address that the other person opens.
-    fn address(&self) -> String {
-        let place = window().location();
-        let (origin, path) = (
-            place.origin().unwrap_or_default(),
-            place.pathname().unwrap_or_default(),
-        );
-        let secret = self
-            .link
-            .as_ref()
-            .map(|link| link.secret.to_fragment())
-            .unwrap_or_default();
-        format!("{origin}{path}#{secret}")
     }
 
     // ---- Buttons ----------------------------------------------------------------------------
@@ -627,34 +553,13 @@ impl App {
         match name {
             "start" | "start-dark" => {
                 self.want_dark(name == "start-dark");
-                if settings::notice_skipped() || !self.settings.turn.is_empty() {
-                    self.invite();
-                } else {
-                    open_dialog("direct");
-                }
-            }
-            "direct-ok" | "direct-settings" => {
-                if by_id::<HtmlInputElement>("direct-skip").checked() {
-                    settings::skip_notice();
-                }
-                close_dialogs();
-                if name == "direct-ok" {
-                    self.invite();
-                } else {
-                    self.open_settings();
-                }
+                self.invite();
             }
             "join" | "join-dark" => {
                 self.want_dark(name == "join-dark");
                 self.enter();
             }
             "again" => self.enter(),
-            "copy" => self.copy().await,
-            "share" => self.share().await,
-            "copy-invitation" => {
-                copy(&self.address()).await;
-                set_text("over-first", "Copied");
-            }
             "leave" | "home" => self.go_home(),
             "end" => {
                 self.say(&[talk::BYE]);
@@ -682,9 +587,7 @@ impl App {
                 look_at_the_pictures();
             }
             "back" => self.back(),
-            "reload" => {
-                let _ = window().location().reload();
-            }
+            _ if self.act_on_links(name).await => {}
             _ if self.act_in_settings(name) => {}
             _ if self.act_in_studio(name).await => {}
             _ => self.act_in_talk(name).await,
@@ -700,35 +603,22 @@ impl App {
                     self.settings = settings;
                     close_dialogs();
                 }
-                Err(problem) => set_text("settings-problem", problem),
+                Err(problem) => tell("settings-problem", problem),
             },
             "test" => match Settings::from_form() {
                 Ok(settings) if settings.turn.is_empty() => {
-                    set_text("test-result", "Enter a TURN server first.");
+                    tell("test-result", say!("Enter a TURN server first."));
                 }
                 Ok(settings) => {
-                    set_text("settings-problem", "");
-                    set_text("test-result", "Testing");
+                    tell("settings-problem", None);
+                    tell("test-result", say!("Testing"));
                     let events = self.events.clone();
                     spawn_local(async move {
                         events.send(Event::TurnTested(turn::test(&settings).await));
                     });
                 }
-                Err(problem) => set_text("settings-problem", problem),
+                Err(problem) => tell("settings-problem", problem),
             },
-            "paste" => {
-                set_text("paste-problem", "");
-                by_id::<HtmlInputElement>("paste-text").set_value("");
-                open_dialog("paste");
-            }
-            "paste-clip" => {
-                let events = self.events.clone();
-                spawn_local(async move { events.send(Event::Pasted(clipboard().await)) });
-            }
-            "paste-open" => {
-                let text = by_id::<HtmlInputElement>("paste-text").value();
-                open_link(&text);
-            }
             "permissions" => phone::permissions(),
             "server" => {
                 close_dialogs();
@@ -737,12 +627,10 @@ impl App {
             }
             "server-use" => {
                 let typed = by_id::<HtmlInputElement>("server-name").value();
-                let problem = if phone::use_server(typed.trim()) {
-                    ""
-                } else {
-                    "This is not an address. It should look like tailzap.example.com."
-                };
-                set_text("server-problem", problem);
+                let wrong = !phone::use_server(typed.trim());
+                let problem =
+                    say!("This is not an address. It should look like tailzap.example.com.");
+                tell("server-problem", wrong.then_some(problem));
             }
             _ => return false,
         }
@@ -781,32 +669,9 @@ impl App {
     fn open_settings(&self) {
         self.settings.to_form();
         set_text("served", &phone::server());
-        set_text("settings-problem", "");
-        set_text("test-result", "");
+        tell("settings-problem", None);
+        tell("test-result", None);
         open_dialog("settings");
-    }
-
-    async fn copy(&self) {
-        if !copy(&self.address()).await {
-            // Old way: show and select the text, so that the person can copy it.
-            show("share", false);
-            by_id::<HtmlInputElement>("link").select();
-            return;
-        }
-        set_text("copy", "Copied");
-        sleep(1_600).await;
-        set_text("copy", "Copy link");
-    }
-
-    async fn share(&self) {
-        if phone::is_app() {
-            phone::share(&self.address());
-            return;
-        }
-        let data = ShareData::new();
-        data.set_title("Video call on tailzap");
-        data.set_url(&self.address());
-        let _ = wait(window().navigator().share_with_data(&data)).await;
     }
 
     // ---- Getting together -------------------------------------------------------------------
@@ -831,25 +696,19 @@ impl App {
         self.go(Stage::Invite);
         show("invite-link", mine);
         if mine {
-            let address = self.address();
-            by_id::<HtmlInputElement>("link").set_value(&address);
-            if let Some((path, size)) = qr::draw(&address) {
-                set("qr", "viewBox", &format!("0 0 {size} {size}"));
-                by_id::<Element>("qr").set_inner_html(&format!("<path d=\"{path}\"/>"));
-            }
-            show("share", phone::can_share() && is_touch());
+            link::show_link(&self.address());
         }
         if self.media.is_some() {
             return self.connect();
         }
         let picture = self.prepare_mirror() && !self.start_dark;
         self.show_camera_button(!picture);
-        set_text(
+        tell(
             "status",
             if picture {
-                "Allow the camera and the microphone"
+                say!("Allow the camera and the microphone")
             } else {
-                "Allow the microphone"
+                say!("Allow the microphone")
             },
         );
         page("camera", if picture { "" } else { "off" });
@@ -892,17 +751,17 @@ impl App {
             self.server_again = Some(now() + 2_000.0);
         }
         if self.stage == Stage::Invite {
-            set_text("status", self.waiting());
+            tell("status", self.waiting());
         }
     }
 
-    fn waiting(&self) -> &'static str {
+    fn waiting(&self) -> Say {
         if phone::is_app() {
-            "Waiting for the other person. You can look at other apps meanwhile."
+            say!("Waiting for the other person. You can look at other apps meanwhile.")
         } else if self.link.as_ref().is_some_and(|link| link.mine) {
-            "Waiting for them to open it. Keep this page open."
+            say!("Waiting for them to open it. Keep this page open.")
         } else {
-            "Waiting for the other person. They need to have the page open too."
+            say!("Waiting for the other person. They need to have the page open too.")
         }
     }
 
@@ -921,7 +780,7 @@ impl App {
             News::Second => self.begin(false).await,
             News::Gone if !self.has_key => {
                 self.stop_call();
-                set_text("status", self.waiting());
+                tell("status", self.waiting());
             }
             News::Gone => {}
             News::Knock => self.has_knocked(),
@@ -976,7 +835,7 @@ impl App {
         self.call = Some(call);
         self.connecting = Some(now());
         set("progress", "data-step", "1");
-        set_text("status", "They’re here. Connecting");
+        tell("status", say!("They’re here. Connecting"));
     }
 
     async fn report(&mut self, report: Report) {
@@ -1129,7 +988,7 @@ impl App {
                 return self.end(Reason::Blocked);
             }
             if now - since > SLOW_MS {
-                set_text("status", "Still trying. Some networks block direct calls.");
+                tell("status", say!("Still trying. This can take half a minute."));
             }
             // The first try has failed. One more often helps.
             if self.failed && now - self.asked > REROUTE_AGAIN_MS {
@@ -1202,28 +1061,26 @@ impl App {
     /// The line at the top of the picture.
     fn note(&self) {
         let note = if self.lost.is_some() {
-            "Looking for a new way"
-        } else if !self.trouble.is_empty() {
+            Some(say!("Looking for a new way"))
+        } else if self.trouble.is_some() {
             self.trouble
         } else if self
             .media
             .as_ref()
             .is_some_and(|media| media.sound.is_none())
         {
-            "There is no microphone here, so they can’t hear you"
+            Some(say!("There is no microphone here, so they can’t hear you"))
         } else if self.deaf && !self.muted {
-            "Your microphone is silent. Is it switched on?"
-        } else if !self.audible {
-            "They are muted"
+            Some(say!("Your microphone is silent. Is it switched on?"))
         } else {
-            ""
+            (!self.audible).then_some(say!("They are muted"))
         };
-        set_text("call-note", note);
+        tell("call-note", note);
     }
 
     /// Something about the own picture or voice that the person should know. Nothing if all is well.
-    fn warn(&mut self, trouble: &'static str) {
-        self.trouble = trouble;
+    fn warn(&mut self, trouble: impl Into<Option<Say>>) {
+        self.trouble = trouble.into();
         self.note();
     }
 
@@ -1234,13 +1091,11 @@ impl App {
             .map_or(0.0, |since| 120.0 - (now() - since) / 1_000.0);
         let (number, left) = (self.key_number, left.max(0.0));
         let text = if left < 1.0 {
-            format!("Key {number}, changing")
+            say!("Key {number}, changing").with(&[("number", &number)])
         } else {
-            format!(
-                "Key {number}, new in {:.0}:{:02.0}",
-                (left / 60.0).floor(),
-                (left % 60.0).floor()
-            )
+            let (minutes, seconds) = ((left / 60.0).floor(), (left % 60.0).floor());
+            let time = format!("{minutes:.0}:{seconds:02.0}");
+            say!("Key {number}, new in {time}").with(&[("number", &number), ("time", &time)])
         };
         set_text("lock-note", &text);
     }
@@ -1248,27 +1103,37 @@ impl App {
     async fn show_route(&self) {
         let Some(call) = &self.call else { return };
         if let Some(route) = call.route().await {
-            set_text("dtls", &route.dtls);
-            let words = if route.relayed {
-                "Through your TURN server, which only sees encrypted data."
-            } else {
-                "Direct, from your device to theirs. No server in between."
-            };
-            set_text("route", words);
-            let sent = route.sent.map(|[wide, high, speed]| {
-                format!("{wide} by {high} points, {speed:.0} times per second.")
+            let (version, group) = (route.version, route.group);
+            let dtls = group.map(|group| {
+                say!("{version} with {group}").with(&[("version", &version), ("group", &group)])
             });
-            set_text("sent", sent.as_deref().unwrap_or("None at the moment."));
-            let words = match route.steady {
-                Some(true) => {
-                    "All packets have the same size, so nobody can guess words from their length."
-                }
-                Some(false) => {
-                    "This browser doesn’t make all packets the same size. What you say is still locked."
-                }
-                None => "Nothing is sent at the moment.",
+            set_text("dtls", dtls.as_deref().unwrap_or(version));
+            let words = if route.relayed {
+                say!("Through your TURN server, which only sees encrypted data.")
+            } else {
+                say!("Direct, from your device to theirs. No server in between.")
             };
-            set_text("steady", words);
+            tell("route", words);
+            let sent = route.sent.map(|[wide, high, speed]| {
+                let speed = format!("{speed:.0}");
+                say!("{wide} by {high} points, {speed} times per second.").with(&[
+                    ("wide", &wide),
+                    ("high", &high),
+                    ("speed", &speed),
+                ])
+            });
+            let none = || say!("None at the moment.").to_string();
+            set_text("sent", &sent.unwrap_or_else(none));
+            let words = match route.steady {
+                Some(true) => say!(
+                    "All packets have the same size, so nobody can guess words from their length."
+                ),
+                Some(false) => say!(
+                    "This browser doesn’t make all packets the same size. What you say is still locked."
+                ),
+                None => say!("Nothing is sent at the moment."),
+            };
+            tell("steady", words);
         }
     }
 
@@ -1304,7 +1169,11 @@ impl App {
         self.speaking.set(0);
         (self.unheard, self.deaf) = (None, false);
         full::turn(false);
-        set_text("lock-word", "Locked");
+        tell("lock-word", say!("Locked"));
+        // These have numbers in them, so they don't change with the language.
+        for name in ["lock-note", "dtls", "sent"] {
+            set_text(name, "");
+        }
         self.key_since = None;
         self.network = None;
         self.files = Files::default();
@@ -1325,6 +1194,7 @@ impl App {
     /// Ends everything: the call, the server connection and the camera.
     fn leave(&mut self) {
         self.stop_call();
+        self.scan = None;
         phone::busy(Busy::No);
         self.server = None;
         self.server_again = None;
@@ -1338,7 +1208,7 @@ impl App {
         if let Some(booth) = &self.booth {
             booth.rest();
         }
-        self.trouble = "";
+        self.trouble = None;
         self.note();
         self.front = true;
         self.show_camera_button(false);
@@ -1369,83 +1239,6 @@ fn own(media: Option<&Media>, hides: bool) -> Own<'_> {
     Own {
         sound: media.and_then(Media::heard),
         picture,
-    }
-}
-
-/// Opens a link that the person has pasted, if it is one of ours. The page notices by itself.
-fn open_link(text: &str) {
-    let text = text.trim();
-    let opened = if phone::is_app() {
-        phone::open(text)
-    } else {
-        text.split_whitespace().any(follow)
-    };
-    let problem = if opened {
-        ""
-    } else {
-        "This is not a tailzap link."
-    };
-    set_text("paste-problem", problem);
-}
-
-/// The person has pressed "Paste the link".
-fn has_pasted(text: Option<&str>) {
-    match text.map(str::trim) {
-        Some(text) if !text.is_empty() => {
-            by_id::<HtmlInputElement>("paste-text").set_value(text);
-            open_link(text);
-        }
-        Some(_) => set_text(
-            "paste-problem",
-            "There is nothing to paste. Copy the link first.",
-        ),
-        None => {
-            set_text(
-                "paste-problem",
-                "Your browser doesn’t let tailzap paste. Please do it yourself, in the line above.",
-            );
-            let _ = by_id::<HtmlElement>("paste-text").focus();
-        }
-    }
-}
-
-/// In a browser: goes to the address of a call. It may be on another server.
-fn follow(word: &str) -> bool {
-    let Ok(address) = web_sys::Url::new(word) else {
-        return false;
-    };
-    let secret = address.hash();
-    let secret = secret.trim_start_matches('#');
-    let place = window().location();
-    let is_web = matches!(address.protocol().as_str(), "https:" | "http:");
-    // A newer or a damaged link is ours too, and the page explains what is wrong with it.
-    if !is_web || secret.is_empty() || LinkSecret::from_fragment(secret).is_err() {
-        return false;
-    }
-    if place.origin().is_ok_and(|ours| ours == address.origin()) {
-        place.set_hash(secret).is_ok()
-    } else {
-        place.set_href(word).is_ok()
-    }
-}
-
-/// What is in the clipboard. Nothing if the browser or the person doesn't want that.
-async fn clipboard() -> Option<String> {
-    if phone::is_app() {
-        return phone::paste();
-    }
-    let clipboard = window().navigator().clipboard();
-    if !has(&clipboard, "readText") {
-        return None;
-    }
-    wait(clipboard.read_text()).await.ok()?.as_string()
-}
-
-/// Puts text into the clipboard. Returns whether that worked.
-async fn copy(text: &str) -> bool {
-    phone::copy(text) || {
-        let copied = window().navigator().clipboard().write_text(text);
-        wait(copied).await.is_ok()
     }
 }
 

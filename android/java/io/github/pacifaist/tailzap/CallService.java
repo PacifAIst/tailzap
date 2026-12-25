@@ -42,7 +42,7 @@ public final class CallService extends Service {
 
     private Notification note(boolean together) {
         NotificationChannel channel =
-                new NotificationChannel(CHANNEL, getString(R.string.calls), NotificationManager.IMPORTANCE_LOW);
+                new NotificationChannel(CHANNEL, Words.get(this, R.string.calls), NotificationManager.IMPORTANCE_LOW);
         getSystemService(NotificationManager.class).createNotificationChannel(channel);
         int fixed = PendingIntent.FLAG_IMMUTABLE;
         Intent back = new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP);
@@ -50,15 +50,15 @@ public final class CallService extends Service {
         Notification.Builder note = new Notification.Builder(this, CHANNEL)
                 .setSmallIcon(R.drawable.bolt)
                 .setColor(getColor(R.color.field))
-                .setContentTitle(getString(together ? R.string.in_a_call : R.string.waiting))
-                .setContentText(getString(R.string.go_back))
+                .setContentTitle(Words.get(this, together ? R.string.in_a_call : R.string.waiting))
+                .setContentText(Words.get(this, R.string.go_back))
                 .setCategory(Notification.CATEGORY_CALL)
                 .setOngoing(true)
                 .setShowWhen(false)
                 .setContentIntent(PendingIntent.getActivity(this, 0, back, fixed));
         if (together) {
             note.addAction(new Notification.Action.Builder(Icon.createWithResource(this, R.drawable.bolt),
-                    getString(R.string.hang_up), PendingIntent.getService(this, 0, end, fixed)).build());
+                    Words.get(this, R.string.hang_up), PendingIntent.getService(this, 0, end, fixed)).build());
         }
         return note.build();
     }

@@ -37,7 +37,9 @@ pub enum News {
 pub struct Route {
     pub relayed: bool,
     /// The browser's own encryption underneath ours.
-    pub dtls: String,
+    pub version: &'static str,
+    /// How it agreed on its key, if the browser tells.
+    pub group: Option<String>,
     /// The size of the picture that this side sends, and how many leave per second.
     pub sent: Option<[f64; 3]>,
     /// Whether all packets of the own sound have the same size, if that is known. See [`quiet`].
@@ -335,17 +337,12 @@ impl Call {
                 let end = find(&|entry| id.is_some() && text(entry, "id") == id);
                 end.and_then(|end| text(end, "candidateType")).as_deref() == Some("relay")
             });
-        let mut dtls = match text(transport, "tlsVersion").as_deref() {
+        let version = match text(transport, "tlsVersion").as_deref() {
             Some("FEFC") => "DTLS 1.3",
             Some("FEFD") => "DTLS 1.2",
             _ => "DTLS",
-        }
-        .to_owned();
-        // How it agreed on its key, if the browser tells.
-        if let Some(group) = text(transport, "tlsGroup").filter(|group| !group.is_empty()) {
-            dtls += " with ";
-            dtls += &group;
-        }
+        };
+        let group = text(transport, "tlsGroup").filter(|group| !group.is_empty());
         let picture = leaving(&entries, "video");
         let number = |name: &str| amount(picture?, name);
         let sent = match ["frameWidth", "frameHeight", "framesPerSecond"].map(number) {
@@ -354,7 +351,8 @@ impl Call {
         };
         Some(Route {
             relayed,
-            dtls,
+            version,
+            group,
             sent,
             steady: self.scales.steady(),
         })

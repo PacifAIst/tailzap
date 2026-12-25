@@ -4,14 +4,15 @@ use js_sys::{Array, Object, Reflect};
 use web_sys::{HtmlInputElement, Storage};
 
 use crate::dom::{by_id, window};
+use crate::language::{Say, say};
 
 const STUN: &str = "stun:stun.cloudflare.com:3478";
 const PLACE: &str = "tailzap.settings";
-const SKIP: &str = "tailzap.skip-notice";
 const QUIET: &str = "tailzap.quiet";
 const CALM: &str = "tailzap.calm";
 const BACKDROP: &str = "tailzap.backdrop";
 const DARK: &str = "tailzap.dark";
+const LANGUAGE: &str = "tailzap.language";
 
 /// How this browser finds a way to the other one.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -30,20 +31,20 @@ pub struct Settings {
 
 impl Settings {
     /// Fills in what people leave out, and says what is wrong.
-    fn check(mut self) -> Result<Self, &'static str> {
+    fn check(mut self) -> Result<Self, Say> {
         for text in [&mut self.stun, &mut self.turn, &mut self.user] {
             *text = text.trim().to_owned();
         }
         complete(&mut self.stun, "stun:", "stuns:");
         complete(&mut self.turn, "turn:", "turns:");
         if self.stun.contains(char::is_whitespace) || self.turn.contains(char::is_whitespace) {
-            return Err("A server address can’t contain spaces.");
+            return Err(say!("A server address can’t contain spaces."));
         }
         if !self.turn.is_empty() && (self.user.is_empty() || self.password.is_empty()) {
-            return Err("Your TURN server needs a username and a password.");
+            return Err(say!("Your TURN server needs a username and a password."));
         }
         if self.relay && self.turn.is_empty() {
-            return Err("“Relay only” needs a TURN server.");
+            return Err(say!("“Relay only” needs a TURN server."));
         }
         Ok(self)
     }
@@ -114,7 +115,7 @@ impl Settings {
     }
 
     /// Reads the form. Says what is wrong with it if something is.
-    pub fn from_form() -> Result<Self, &'static str> {
+    pub fn from_form() -> Result<Self, Say> {
         let text = |id: &str| by_id::<HtmlInputElement>(id).value();
         let ticked = |id: &str| by_id::<HtmlInputElement>(id).checked();
         Self {
@@ -178,13 +179,15 @@ fn object(entries: &[(&str, wasm_bindgen::JsValue)]) -> Object {
     object
 }
 
-/// Whether the note about direct calls has been ticked away on this device.
-pub fn notice_skipped() -> bool {
-    is_ticked(SKIP)
+/// The language that the person has chosen on this device.
+pub fn language() -> Option<String> {
+    local()?.get_item(LANGUAGE).ok()?
 }
 
-pub fn skip_notice() {
-    tick(SKIP, true);
+pub fn keep_language(name: &str) {
+    if let Some(place) = local() {
+        let _ = place.set_item(LANGUAGE, name);
+    }
 }
 
 /// Whether the person wanted no camera in this tab. When the page is loaded again in the middle of

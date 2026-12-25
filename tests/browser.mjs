@@ -33,11 +33,12 @@ export async function launch(more = [], executablePath = findChromium()) {
 }
 
 /** Opens a page as a new person, and collects everything that goes wrong in it. */
-export async function person(browser, url, { size = { width: 390, height: 844 }, scale = 1, touch = true, calm = false, before } = {}) {
+export async function person(browser, url, { size = { width: 390, height: 844 }, scale = 1, touch = true, calm = false, locale = "en-US", before } = {}) {
   const context = await browser.newContext({
     viewport: size,
     deviceScaleFactor: scale,
     hasTouch: touch,
+    locale,
     reducedMotion: calm ? "reduce" : "no-preference",
     permissions: ["camera", "microphone", "clipboard-read", "clipboard-write"],
   });
@@ -60,8 +61,6 @@ export const until = (page, name, timeout = 15_000) =>
 /** A starts a call, B opens the link. Returns when both see each other. */
 export async function meet(a, open) {
   await a.click("[data-do=start]");
-  await a.waitForFunction(() => document.querySelector("#direct").open || document.body.dataset.stage !== "home");
-  if (await a.isVisible("#direct")) await a.click("[data-do=direct-ok]");
   await a.waitForFunction(() => document.querySelector("#link").value.includes("#"));
   const link = await a.inputValue("#link");
   const b = await open(link);
@@ -125,6 +124,39 @@ export const spy = () => {
 export const as = (name, { size = { width: 360, height: 640 }, more = "" } = {}) =>
   `(${spy})(); ${read("people/camera.js")}
    standIn(${JSON.stringify(read(`people/${name}.jpg`).toString("base64"))}, ${JSON.stringify(size)}); ${more}`;
+
+/** Holds a picture in front of the camera, a little askew. `window.hold` changes it. */
+export const holds = `(${spy})(); (${() => {
+  window.cameras = [];
+  const ask = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+  navigator.mediaDevices.getUserMedia = async (wish) => {
+    if (window.refuse) throw new DOMException("no", window.refuse);
+    const stream = await ask(wish);
+    if (!wish.video) return stream;
+    const canvas = Object.assign(document.createElement("canvas"), { width: 1280, height: 720 });
+    const pen = canvas.getContext("2d");
+    const [own] = canvas.captureStream(15).getVideoTracks();
+    stream.getVideoTracks().forEach((track) => (track.stop(), stream.removeTrack(track)));
+    stream.addTrack(own);
+    window.cameras.push({ side: wish.video.facingMode, own });
+    const step = () => {
+      if (own.readyState === "ended") return;
+      pen.setTransform(1, 0, 0, 1, 0, 0);
+      pen.fillStyle = "#56606b";
+      pen.fillRect(0, 0, 1280, 720);
+      pen.translate(640 + 30 * Math.sin(performance.now() / 700), 350);
+      pen.rotate(0.21);
+      if (window.held) pen.drawImage(window.held, -230, -281, 460, 562);
+      setTimeout(step, 50);
+    };
+    step();
+    return stream;
+  };
+  window.hold = async (base64) => {
+    const bytes = Uint8Array.from(atob(base64), (letter) => letter.charCodeAt(0));
+    window.held = await createImageBitmap(new Blob([bytes], { type: "image/png" }));
+  };
+}})()`;
 
 /** What has arrived from the other person. */
 export const arrived = (page) =>

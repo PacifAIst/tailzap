@@ -10,6 +10,7 @@ use web_sys::{Element, HtmlVideoElement, PointerEvent};
 use crate::dom::{
     Listener, Result, by_id, document, is_open, now, page, press, sleep, wait, window,
 };
+use crate::language::say;
 use crate::{chat, phone, tray};
 
 /// How long the buttons stay after the last touch.
@@ -77,9 +78,9 @@ pub fn turn(on: bool) {
         on,
         "i-full",
         if on {
-            "Leave full screen"
+            say!("Leave full screen")
         } else {
-            "Full screen"
+            say!("Full screen")
         },
     );
     wake();

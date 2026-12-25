@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="calls">Llamadas</string>
+    <string name="in_a_call">Estás en una llamada</string>
+    <string name="waiting">Esperando a la otra persona</string>
+    <string name="go_back">Toca para volver.</string>
+    <string name="hang_up">Colgar</string>
+
+    <string name="they_came">Ya está aquí. Vuelve a tailzap.</string>
+    <string name="zapped">¡ZAP! Quieren que vuelvas</string>
+
+    <string name="no_browser">tailzap necesita «Android System WebView». Actívalo o actualízalo e inténtalo otra vez.</string>
+    <string name="no_link">Aquí no hay ningún enlace de tailzap.</string>
+    <string name="no_app">Aquí no hay ninguna app que pueda abrir esto.</string>
+</resources>

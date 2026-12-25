@@ -180,7 +180,6 @@ test("on a device that asks for less movement, a zap is only a nudge", async () 
 test("a call without video never touches the camera", async () => {
   const a = await open();
   await a.click("[data-do=start-dark]");
-  await a.click("[data-do=direct-ok]");
   await a.waitForFunction(() => document.querySelector("#link").value.includes("#"));
   const b = await open(await a.inputValue("#link"));
   await b.click("[data-do=join-dark]");
@@ -504,12 +503,10 @@ test("damaged links and blocked cameras are explained", async () => {
     };
   });
   await shy.click("[data-do=start]");
-  await shy.click("[data-do=direct-ok]");
   await until(shy, "over");
   assert.equal(await shy.textContent("#over-title"), "tailzap can’t see you yet.");
   await shy.click("#over-second");
   await shy.click("[data-do=start-dark]");
-  await shy.click("[data-do=direct-ok]");
   await until(shy, "over");
   assert.equal(await shy.textContent("#over-title"), "tailzap can’t hear you yet.");
   await close(cut, shy);
@@ -519,7 +516,6 @@ test("a link that opens inside another app says what to do", async () => {
   const inside = () => Object.defineProperty(Navigator.prototype, "mediaDevices", { get: () => undefined });
   const a = await open();
   await a.click("[data-do=start]");
-  await a.click("[data-do=direct-ok]");
   await a.waitForFunction(() => document.querySelector("#link").value.includes("#"));
   const link = await a.inputValue("#link");
   const b = await open(link, inside);
@@ -544,7 +540,6 @@ test("a page that slept in the background takes its place again", async () => {
     }, asleep);
   const a = await open(server.url, `(${spy})();(${drowsy})();`);
   await a.click("[data-do=start]");
-  await a.click("[data-do=direct-ok]");
   await a.waitForFunction(() => document.querySelector("#link").value.includes("#"));
   const sockets = () => a.evaluate(() => window.seen.sockets.length);
   await a.waitForFunction(() => window.seen.sockets.at(-1)?.readyState === 1);
@@ -575,15 +570,13 @@ test("networks that block direct calls are explained", async () => {
   const blocked = `(${spy})();(${lost})();`;
   const a = await open(server.url, blocked);
   await a.click("[data-do=start]");
-  await a.click("#direct-skip");
-  await a.click("[data-do=direct-ok]");
   await a.waitForFunction(() => document.querySelector("#link").value.includes("#"));
   const b = await open(await a.inputValue("#link"), blocked);
   await b.click("[data-do=join]");
   await a.waitForFunction(() => document.querySelector("#status").textContent.startsWith("Still trying"), null, { timeout: 20_000 });
   await Promise.all([until(a, "over", 40_000), until(b, "over", 40_000)]);
-  assert.equal(await b.textContent("#over-title"), "Your networks block direct calls.");
-  // The note was ticked away, so the next call starts at once.
+  assert.equal(await b.textContent("#over-title"), "Your networks don’t let you connect.");
+  // Whoever has a TURN server can enter it right here.
   await a.click("#over-second");
   await a.click("#settings [data-do=close]");
   await a.goto(String(server.url));
@@ -594,7 +587,6 @@ test("networks that block direct calls are explained", async () => {
 test("a pasted link opens the call, with one tap or by hand", async () => {
   const a = await open();
   await a.click("[data-do=start]");
-  await a.click("[data-do=direct-ok]");
   await a.waitForFunction(() => document.querySelector("#link").value.includes("#"));
   const link = await a.inputValue("#link");
   const b = await open();

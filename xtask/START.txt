@@ -17,3 +17,6 @@ To update an older tailzap: put the new files into the same folder, and run "npx
 address stays the same.
 
 Phones only allow the camera on https, so use the address from step 3 for them.
+
+Copyright (C) 2026 Manuel Herrador Muñoz. Free software under the AGPL-3.0, without any warranty. The source code
+and the licence are at https://github.com/PacifAIst/tailzap

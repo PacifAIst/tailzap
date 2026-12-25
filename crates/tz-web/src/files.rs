@@ -12,6 +12,7 @@ use web_sys::{Blob, BlobPropertyBag, File};
 use crate::chat::{self, State};
 use crate::dom::{now, wait};
 use crate::event::{Event, Events};
+use crate::language::say;
 
 /// How many bytes are read from the disk at once.
 const SLICE: u64 = 8 * PIECE as u64;
@@ -154,9 +155,9 @@ impl Files {
         self.next = self.next.wrapping_add(2);
         let name = clean(&file.name());
         let state = if size > LARGEST {
-            State::Stopped("Too large. The most is 1 GB.")
+            State::Stopped(say!("Too large. The most is 1 GB."))
         } else if self.going.len() >= MOST {
-            State::Stopped("Too many files at once.")
+            State::Stopped(say!("Too many files at once."))
         } else {
             State::Offered
         };
@@ -223,9 +224,9 @@ impl Files {
                     chat::file_state(
                         id,
                         &State::Stopped(if mine {
-                            "They didn’t take it."
+                            say!("They didn’t take it.")
                         } else {
-                            "They took it back."
+                            say!("They took it back.")
                         }),
                     );
                 }
@@ -251,7 +252,7 @@ impl Files {
     pub fn stop(&mut self, id: u32) -> Note {
         self.going.retain(|file| file.id != id);
         self.coming.retain(|file| file.id != id);
-        chat::file_state(id, &State::Stopped("Cancelled."));
+        chat::file_state(id, &State::Stopped(say!("Cancelled.")));
         Note::Stop { id }
     }
 
@@ -296,7 +297,7 @@ impl Files {
             let note = self.stop(id);
             chat::file_state(
                 id,
-                &State::Stopped("tailzap can’t read this file any more."),
+                &State::Stopped(say!("tailzap can’t read this file any more.")),
             );
             return Err(note);
         };
@@ -376,7 +377,10 @@ impl Files {
                 chat::file_state(id, &State::Here(&all));
                 chat::file_content(id, &file.name, &all);
             }
-            Err(_) => chat::file_state(id, &State::Stopped("There is not enough memory for it.")),
+            Err(_) => chat::file_state(
+                id,
+                &State::Stopped(say!("There is not enough memory for it.")),
+            ),
         }
     }
 

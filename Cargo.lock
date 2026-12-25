@@ -1025,6 +1025,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "num-derive"
+version = "0.4.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ed3955f1a9c7c0c15e092f9c887db08b1fc683305fdf6eb6684f22555355e202"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 2.0.119",
+]
+
+[[package]]
 name = "num-integer"
 version = "0.1.47"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1192,6 +1203,17 @@ name = "quick-error"
 version = "1.2.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a1d01941d82fa2ab50be1e79e6714289dd7cde78eba4c074bc5a4374f650dfe0"
+
+[[package]]
+name = "quircs"
+version = "0.10.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d71dee9e56835add6f9c26227e6c690b19eda9414f5affc666c3ec833ba140dc"
+dependencies = [
+ "num-derive",
+ "num-traits",
+ "thiserror",
+]
 
 [[package]]
 name = "quote"
@@ -1550,6 +1572,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "thiserror"
+version = "2.0.24"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c21300cb2a837045128c2d4c73955e9e85128ad08d789c1b41c24ee1b116d8d6"
+dependencies = [
+ "thiserror-impl",
+]
+
+[[package]]
+name = "thiserror-impl"
+version = "2.0.24"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a34eeede7ab47a68da2c8682932c532f95f05d48040854615b1abea0beb3f2a1"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 3.0.10",
+]
+
+[[package]]
 name = "tinystr"
 version = "0.8.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1606,7 +1648,7 @@ checksum = "b6f5e870be6c3b371b77fe0ee0bafb859fa4964b4404c27de1d380043c4dda20"
 
 [[package]]
 name = "tz-cipher"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "getrandom",
  "js-sys",
@@ -1619,7 +1661,7 @@ dependencies = [
 
 [[package]]
 name = "tz-crypto"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "base64ct",
  "chacha20poly1305",
@@ -1637,7 +1679,7 @@ dependencies = [
 
 [[package]]
 name = "tz-face"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "js-sys",
  "serde_json",
@@ -1649,7 +1691,7 @@ dependencies = [
 
 [[package]]
 name = "tz-fx"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "js-sys",
  "tz-wire",
@@ -1659,7 +1701,7 @@ dependencies = [
 
 [[package]]
 name = "tz-signal"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "serde",
  "tz-wire",
@@ -1668,7 +1710,7 @@ dependencies = [
 
 [[package]]
 name = "tz-voice"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "tz-wire",
  "wasm-bindgen",
@@ -1676,13 +1718,14 @@ dependencies = [
 
 [[package]]
 name = "tz-web"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "futures-channel",
  "futures-util",
  "getrandom",
  "js-sys",
  "qrcodegen",
+ "quircs",
  "tz-crypto",
  "tz-fx",
  "tz-wire",
@@ -1693,7 +1736,7 @@ dependencies = [
 
 [[package]]
 name = "tz-wire"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "proptest",
 ]
@@ -2032,8 +2075,9 @@ dependencies = [
 
 [[package]]
 name = "xtask"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
+ "serde_json",
  "wasm-bindgen-cli-support",
 ]
 

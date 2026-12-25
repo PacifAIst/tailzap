@@ -16,7 +16,7 @@
 Full-screen video chat for two people who know each other, with 3D splashes, silly hats and drawn backgrounds. It runs in the browser, and there is an Android app too. No account. Everything goes straight from one device to the other, encrypted with keys that resist quantum computers and change every two minutes.
 
 > [!IMPORTANT]
-> This is an early version. It is tested in Chromium and Firefox, and between separate networks in a lab. It has not been tried in Safari or on real phones yet, the Android app included, and nobody outside the project has reviewed the encryption.
+> This is an early version. It is tested in Chromium and Firefox, and between separate networks in a lab, and it runs on the first real Android phones. It has not been tried on an iPhone or in Safari yet, and nobody outside the project has reviewed the encryption.
 
 ## What keeps you safe
 
@@ -46,7 +46,8 @@ During a call, the lock in the corner shows which key is in use and when the nex
 
 ## What you get
 
-- **A link or QR code** that connects two people, and no one else.
+- **A link or QR code** that connects two people, and no one else. You can copy and share both, the code as a picture. tailzap also scans such codes, with the camera or from a picture.
+- **Four languages**, one tap each: English, Spanish, Japanese and Chinese. Everybody in a call sees their own.
 - **Calls without video.** Then only the logo shows, and it shines when someone speaks. The camera is never touched.
 - **Zap!** One button gently shakes the other person's screen. It needs 8 seconds to recharge.
 - **Eight 3D splashes** with light, fire, confetti and sound that appear on both screens for two seconds. Double tap the picture for hearts.
@@ -90,7 +91,7 @@ An APK of 2 MB for Android 10 and newer. It looks the same as in the browser, an
 - The whole page is inside the app, so no server can hand out a changed one.
 - The call goes on while you look at another app, as a small picture in the corner. Close that picture, and you hang up.
 - The other person's voice comes from the loudspeaker, or from your headset if you have one. A button changes that.
-- Files go into `Download/tailzap`, and pictures of a call into `Pictures/tailzap`. To open a link, share the message with tailzap, or paste it.
+- Files go into `Download/tailzap`, and pictures of a call into `Pictures/tailzap`. To open a link, share the message with tailzap, paste the link, or scan its QR code.
 
 ```sh
 cargo xtask web
@@ -119,7 +120,7 @@ The app has no permission to read your files, contacts, messages or place. [Its 
 ## Good to know
 
 - **Browsers:** Chrome and Edge 141, Firefox 117, Safari 15.4, or newer. Things to wear and backgrounds need Safari 16.4. The Android app uses a part of Android that updates by itself, Android System WebView, and needs version 141 of it.
-- **Direct calls don't always work.** Some company and mobile networks block them. tailzap says so, and a TURN server on one side solves it.
+- **Direct calls don't always work.** Some company and mobile networks block them, about 1 in 5. Then try mobile data or another Wi-Fi. A TURN server of your own on one side solves it too.
 
 ## Work on it
 
@@ -131,6 +132,8 @@ cd tests && npm ci && npm test # whole calls in real browsers
 ```
 
 The network tests build two homes with routers on your computer. They need Linux, root and coturn, and are skipped without them.
+
+Everything that the page says is in `crates/tz-web/src/words.rs`, one line for each text in its four languages. A text that isn't there doesn't compile.
 
 | Folder | What is in it |
 |---|---|
@@ -150,9 +153,16 @@ The people in the pictures don't exist. An AI made them for the tests.
 
 ## Licence
 
-[AGPL-3.0](LICENSE). If you run a changed version for others, you have to share your changes. The typefaces in `web/fonts` are under the SIL Open Font License, and the [networks](crates/tz-face/models) by Google under the Apache License 2.0.
+Copyright (C) 2026 **Manuel Herrador Muñoz**
+
+tailzap is free software under the [AGPL-3.0](LICENSE). You may use, change and share it. If you run a changed version for others, you have to give them its source code under the same licence.
+
+- **Other terms.** If that doesn't suit you, for example because you want to build tailzap into a product whose code stays closed, [ask me](https://github.com/PacifAIst) for another licence.
+- **The name and the logo** are not part of the licence. A changed version needs its own. You may always say that it is based on tailzap.
+- **Contributions** are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) says how, and that you agree to a [short agreement](CLA.md). You keep your copyright.
+- **Parts by other people**, such as the typefaces and Google's networks, are listed in [NOTICE](NOTICE) with their licences.
 
 <p align="center">
-  Made with ❤️ by PacifAIst<br><br>
+  Made with ❤️ by Manuel Herrador Muñoz (PacifAIst)<br><br>
   <a href="https://whydonate.com/fundraising/support-100-free-open-source-github-repositories"><img src="assets/donate.png" alt="Donate" height="84"></a>
 </p>

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="calls">通話</string>
+    <string name="in_a_call">通話中です</string>
+    <string name="waiting">相手を待っています</string>
+    <string name="go_back">タップすると戻ります。</string>
+    <string name="hang_up">通話を終える</string>
+
+    <string name="they_came">相手が来ました。tailzapに戻ってください。</string>
+    <string name="zapped">ZAP！相手が呼んでいます</string>
+
+    <string name="no_browser">tailzapには「Android System WebView」が必要です。オンにするか更新して、もう一度試してください。</string>
+    <string name="no_link">ここにtailzapのリンクはありません。</string>
+    <string name="no_app">これを開けるアプリがありません。</string>
+</resources>

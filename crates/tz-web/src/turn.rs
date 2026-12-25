@@ -10,27 +10,28 @@ use web_sys::{
 };
 
 use crate::dom::{Listener, Result, now, sleep, wait};
+use crate::language::{Say, say};
 use crate::settings::Settings;
 
 const PATIENCE_MS: f64 = 5_000.0;
 
 /// Asks the TURN server for a place, as a call would. Says in words how that went.
-pub async fn test(settings: &Settings) -> &'static str {
+pub async fn test(settings: &Settings) -> Say {
     let answer = Rc::new(Cell::new(None));
     let Ok(connection) = ask(settings, &answer).await else {
-        return "Your browser doesn’t accept this address.";
+        return say!("Your browser doesn’t accept this address.");
     };
     let start = now();
     while answer.get().is_none() && now() - start < PATIENCE_MS {
         sleep(50).await;
     }
     connection.0.close();
-    answer.get().unwrap_or("No answer from this server.")
+    answer.get().unwrap_or(say!("No answer from this server."))
 }
 
 async fn ask(
     settings: &Settings,
-    answer: &Rc<Cell<Option<&'static str>>>,
+    answer: &Rc<Cell<Option<Say>>>,
 ) -> Result<(RtcPeerConnection, [Listener; 2])> {
     let config = RtcConfiguration::new();
     config.set_ice_servers(&settings.servers(true));
@@ -42,7 +43,7 @@ async fn ask(
             .unchecked_into::<RtcPeerConnectionIceEvent>()
             .candidate();
         if address.is_some_and(|address| address.candidate().contains(" relay ")) {
-            found.set(Some("Works."));
+            found.set(Some(say!("Works.")));
         }
     });
     let refused = Rc::clone(answer);
@@ -51,7 +52,7 @@ async fn ask(
             .ok()
             .and_then(|code| code.as_f64());
         if code == Some(401.0) && refused.get().is_none() {
-            refused.set(Some("Wrong username or password."));
+            refused.set(Some(say!("Wrong username or password.")));
         }
     });
     connection.create_data_channel("test");

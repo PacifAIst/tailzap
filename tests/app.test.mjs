@@ -8,7 +8,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { after, before, test } from "node:test";
 import { _android as android } from "playwright-core";
-import { flowing, launch, person, spy, until } from "./browser.mjs";
+import { flowing, holds, launch, person, spy, until } from "./browser.mjs";
 import { serve } from "./server.mjs";
 
 const PACKAGE = "io.github.pacifaist.tailzap";
@@ -59,7 +59,7 @@ async function inside() {
   return (await phone.webView({ pkg: PACKAGE })).page();
 }
 
-let server, browser, a, b, link;
+let server, browser, a, b, link, code;
 
 before(async () => {
   const [key, certificate] = ["server.key", "server.pem"].map((name) => readFileSync(`${LAB}/${name}`, "utf8"));
@@ -110,7 +110,6 @@ async function together() {
 test("a link from another app opens the call, and both see and hear each other", async () => {
   a = await person(browser, `https://localhost:${PORT}/`, { before: spy });
   await a.click("[data-do=start]");
-  await a.click("[data-do=direct-ok]");
   await a.waitForFunction(() => document.querySelector("#link").value.includes("#"));
   link = (await a.inputValue("#link")).replace(`localhost:${PORT}`, HERE);
   shell(`am start -W -n ${PACKAGE}/.MainActivity -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT 'Come! ${link}'`);
@@ -183,13 +182,79 @@ test("the volume is as before, and someone in the app can start a call too", asy
   await a.context().close();
   await eventually(volume, (volume) => volume === 0, "the volume after the call");
   await b.click("#over-second");
+  // What the app itself says is in the language of its page, and so is the note about the call.
+  await b.click("#speak-ja");
   await b.click("[data-do=start]:visible");
-  // Someone who has only ever joined calls doesn't know yet how direct connections work.
-  await b.waitForFunction(() => document.querySelector("#direct").open || document.body.dataset.stage === "invite");
-  if (await b.isVisible("#direct")) await b.click("[data-do=direct-ok]");
+  await eventually(() => shell("dumpsys notification --noredact"), (notes) => notes.includes("相手を待っています"), "the notes");
   await b.waitForFunction((old) => /#./.test(document.querySelector("#link").value) && document.querySelector("#link").value !== old, link);
   link = await b.inputValue("#link");
   a = await person(browser, link.replace(HERE, `localhost:${PORT}`), { before: spy });
   await a.click("[data-do=join]");
   await together();
+  await b.click("#end");
+  await until(a, "over");
+  await b.click("#over-second");
+  await b.click("#speak-en");
+});
+
+test("the picture of a QR code goes to the app that the person chooses, and to no other", async () => {
+  await b.click("[data-do=start]:visible");
+  await until(b, "invite");
+  await b.click("[data-do=qr-copy]");
+  await b.waitForFunction(() => document.querySelector("#qr-copy").textContent === "Copied", null, { timeout: 30_000 });
+  await b.click("[data-do=qr-share]");
+  // Android's list of apps lies in front of ours.
+  await eventually(() => shell("dumpsys activity activities"), (all) => /(ResumedActivity|mFocusedApp)[^\n]*(Chooser|Resolver|intentresolver)/i.test(all), "what is in front", 40);
+  pressKey("BACK");
+  const [name, ...others] = shell(`run-as ${PACKAGE} ls cache/shelf`).trim().split(/\s+/);
+  assert.match(name, /^tailzap-[0-9a-f]+\.png$/);
+  assert.deepEqual(others, [], "only the last one is kept");
+  const picture = adb("exec-out", `run-as ${PACKAGE} cat cache/shelf/${name}`);
+  // Any other app that knows the address of the picture still can't read it.
+  let answer;
+  try {
+    answer = execFileSync("adb", ["shell", `content read --uri content://${PACKAGE}.shelf/${name} 2>&1`]).toString("latin1");
+  } catch (error) {
+    answer = `${error.stdout}${error.stderr}`;
+  }
+  assert.ok(!answer.includes("PNG"), "a stranger has read it");
+  assert.match(answer, /Permission Denial|SecurityException/);
+  // It is the code of this call. The browser can't go where it leads, but tries.
+  a = await person(browser, `https://localhost:${PORT}/`, { before: spy });
+  await a.route((address) => address.host === HERE, (route) => route.fulfill({ contentType: "text/html", body: "here" }));
+  await a.click("#home [data-do=scan]");
+  await a.setInputFiles("#scan-file", { name, mimeType: "image/png", buffer: picture });
+  await a.waitForURL((address) => address.host === HERE);
+  assert.equal(a.url(), await b.inputValue("#link"));
+  await a.context().close();
+  await b.click("[data-do=leave]");
+  code = picture.toString("base64");
+});
+
+test("the app scans QR codes, and only asks for the camera", async () => {
+  // Android ends an app when it takes something away from it.
+  for (const permission of ["CAMERA", "RECORD_AUDIO"]) shell(`pm revoke ${PACKAGE} android.permission.${permission}`);
+  shell(`am start -W -n ${PACKAGE}/.MainActivity`);
+  b = await inside();
+  await until(b, "home", 60_000);
+  await b.click("[data-do=scan]:visible");
+  /** The buttons of Android's question, with their names and places. */
+  const question = () => shell("uiautomator dump /sdcard/window.xml > /dev/null; cat /sdcard/window.xml");
+  const seen = await eventually(question, (window) => /permission_allow_foreground_only_button/.test(window), "Android's question", 60);
+  assert.match(seen, /take pictures/i);
+  assert.doesNotMatch(seen, /record audio/i);
+  const [, left, top, right, bottom] = seen.match(/permission_allow_foreground_only_button[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/).map(Number);
+  shell(`input tap ${(left + right) / 2} ${(top + bottom) / 2}`);
+  await b.waitForFunction(() => document.querySelector("#scan-view").videoWidth > 0, null, { timeout: 30_000 });
+  assert.match(shell(`dumpsys package ${PACKAGE}`), /android\.permission\.RECORD_AUDIO: granted=false/);
+  await b.click("#scan [data-do=close]");
+  await b.waitForFunction(() => document.querySelector("#scan-view").srcObject === null);
+  // The emulated camera sees nothing but a pattern, so the page holds the code in front of it.
+  await b.addInitScript(holds);
+  await b.reload();
+  await until(b, "home", 60_000);
+  await b.click("[data-do=scan]:visible");
+  await b.waitForFunction(() => document.querySelector("#scan-view").videoWidth > 0, null, { timeout: 30_000 });
+  await b.evaluate((code) => window.hold(code), code);
+  await until(b, "join", 60_000);
 });

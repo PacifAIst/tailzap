@@ -5,7 +5,7 @@
 #
 #   cargo xtask web
 #   android/build.sh
-#       android/out/tailzap-0.2.0.apk
+#       android/out/tailzap-0.3.0.apk
 #
 # Needs ANDROID_HOME (with a build-tools and platforms;android-36) and a JDK, 17 or newer.
 #

@@ -179,12 +179,18 @@ fn place(what: &DomRect, frame: &DomRect) -> Place {
 
 /// What is on a canvas, as a JPEG file. `good` goes from 0 to 1.
 pub async fn jpeg(canvas: &HtmlCanvasElement, good: f64) -> Result<Blob> {
+    pack(canvas, "image/jpeg", good).await
+}
+
+/// What is on a canvas, as a PNG file, which keeps every point as it is.
+pub async fn png(canvas: &HtmlCanvasElement) -> Result<Blob> {
+    pack(canvas, "image/png", 1.0).await
+}
+
+async fn pack(canvas: &HtmlCanvasElement, kind: &str, good: f64) -> Result<Blob> {
     let promise = Promise::new(&mut |done: Function, failed: Function| {
-        let started = canvas.to_blob_with_type_and_encoder_options(
-            &done,
-            "image/jpeg",
-            &JsValue::from_f64(good),
-        );
+        let started =
+            canvas.to_blob_with_type_and_encoder_options(&done, kind, &JsValue::from_f64(good));
         if let Err(error) = started {
             let _ = failed.call1(&JsValue::NULL, &error);
         }

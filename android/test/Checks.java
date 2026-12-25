@@ -5,8 +5,11 @@ import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -31,6 +34,7 @@ public final class Checks {
         names();
         films();
         page(Paths.get(arguments[0]));
+        words(Paths.get("res"));
         System.out.println(count + " checks passed");
     }
 
@@ -87,6 +91,23 @@ public final class Checks {
         for (String wrong : new String[] {"/../secret", "/a/../b", "//a", "/a//b", "/_headers", "/.git", "/a/.b", "/a/", "x", "/a b", "/a%20b"}) {
             same(Site.name(wrong), null);
         }
+    }
+
+    /** What the app itself says is there in every language. The names stay the same. */
+    private static void words(Path folder) throws IOException {
+        List<String> english = names(folder.resolve("values/strings.xml"));
+        same(english.remove("name") && english.remove("server"), true);
+        same(english.size() > 8, true);
+        for (String language : new String[] {"es", "ja", "zh"}) {
+            same(names(folder.resolve("values-" + language + "/strings.xml")), english);
+        }
+    }
+
+    private static List<String> names(Path file) throws IOException {
+        List<String> names = new ArrayList<>();
+        Matcher found = Pattern.compile("<string name=\"([a-z_]+)\"").matcher(new String(Files.readAllBytes(file), "UTF-8"));
+        while (found.find()) names.add(found.group(1));
+        return names;
     }
 
     /** Everything that the page needs is there, and says what it is. */

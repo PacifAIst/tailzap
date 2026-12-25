@@ -2,7 +2,8 @@
 //!
 //! `app` decides what happens. `call` is the connection between the two browsers, `server` the one
 //! to the handshake server, and `keys` the one to the worker that encrypts everything. `mirror`
-//! changes the own picture before it leaves, and `booth` the own voice.
+//! changes the own picture before it leaves, and `booth` the own voice. `language` and `words` are about
+//! what the page says.
 
 mod app;
 mod booth;
@@ -14,11 +15,13 @@ mod files;
 mod film;
 mod full;
 mod keys;
+mod language;
 mod media;
 mod mirror;
 mod over;
 mod phone;
 mod qr;
+mod scan;
 mod server;
 mod settings;
 mod shot;
@@ -27,6 +30,7 @@ mod splash;
 mod tail;
 mod tray;
 mod turn;
+mod words;
 mod zap;
 
 use wasm_bindgen::prelude::*;

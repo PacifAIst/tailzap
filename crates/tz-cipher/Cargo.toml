@@ -4,6 +4,7 @@ description = "The part of tailzap that holds the keys, in a browser worker of i
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
+authors.workspace = true
 license.workspace = true
 repository.workspace = true
 

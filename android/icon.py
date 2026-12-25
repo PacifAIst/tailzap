@@ -64,7 +64,7 @@ rings = []
 for (n, a), (m, b) in moments():
     rings.append(write(cut(TAIL[n], a, b)) if n == m else write(cut(TAIL[n], a, 1)) + " " + write(cut(TAIL[m], 0, b), False))
 
-HEAD = '<?xml version="1.0" encoding="utf-8"?>\n<!-- Made by icon.py. -->\n<vector xmlns:android="http://schemas.android.com/apk/res/android"\n'
+HEAD = '<?xml version="1.0" encoding="utf-8"?>\n<!-- Copyright (C) 2026 Manuel Herrador Muñoz\n     SPDX-License-Identifier: AGPL-3.0-only -->\n<!-- Made by icon.py. -->\n<vector xmlns:android="http://schemas.android.com/apk/res/android"\n'
 # The middle 512 points of the drawing are what a phone shows for sure, and a little more air around them.
 SIZE = 512 * 108 / 72 / 0.88
 SHIFT = (SIZE - 512) / 2
@@ -73,7 +73,7 @@ SHIFT = (SIZE - 512) / 2
 def icon(name, lines):
     text = HEAD + f'    android:width="108dp" android:height="108dp"\n    android:viewportWidth="{SIZE:.1f}" android:viewportHeight="{SIZE:.1f}">\n'
     text += f'    <group android:translateX="{SHIFT:.1f}" android:translateY="{SHIFT:.1f}">\n' + "\n".join(lines) + "\n    </group>\n</vector>\n"
-    (OUT / name).write_text(text)
+    (OUT / name).write_text(text, "utf-8")
 
 
 def bolt(color):
@@ -88,4 +88,4 @@ icon("icon_plain.xml", [line(tail, "#99ffffff", 92, "round"), bolt("#ffffffff")]
 SMALL = 20 / 208
 (OUT / "bolt.xml").write_text(HEAD + '    android:width="24dp" android:height="24dp"\n    android:viewportWidth="24" android:viewportHeight="24">\n'
     f'    <group android:scaleX="{SMALL:.4f}" android:scaleY="{SMALL:.4f}" android:translateX="{12 - 329 * SMALL:.2f}" android:translateY="{12 - 128 * SMALL:.2f}">\n'
-    + bolt("#ffffff") + "\n    </group>\n</vector>\n")
+    + bolt("#ffffff") + "\n    </group>\n</vector>\n", "utf-8")

@@ -23,6 +23,7 @@ import android.os.PersistableBundle;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.provider.Settings;
+import android.util.Base64;
 import android.util.Rational;
 import android.view.View;
 import android.view.ViewGroup.LayoutParams;
@@ -132,6 +133,7 @@ public final class MainActivity extends Activity {
             getOnBackInvokedDispatcher().registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, back);
         }
         saver = new Saver(getContentResolver());
+        Shelf.clear(this);
         sound = new Sound(this, new Sound.Listener() {
             @Override
             public void changed(int way, int stream) {
@@ -150,7 +152,7 @@ public final class MainActivity extends Activity {
             page = browser();
         } catch (IOException | RuntimeException error) {
             // Android is just updating the part that shows pages, or someone has switched it off.
-            Toast.makeText(this, R.string.no_browser, Toast.LENGTH_LONG).show();
+            Toast.makeText(this, Words.get(this, R.string.no_browser), Toast.LENGTH_LONG).show();
             finish();
             return;
         }
@@ -308,7 +310,7 @@ public final class MainActivity extends Activity {
         boolean shared = Intent.ACTION_SEND.equals(intent.getAction());
         Link link = Link.find(shared ? intent.getStringExtra(Intent.EXTRA_TEXT) : intent.getDataString());
         if (link == null) {
-            if (shared) Toast.makeText(this, R.string.no_link, Toast.LENGTH_LONG).show();
+            if (shared) Toast.makeText(this, Words.get(this, R.string.no_link), Toast.LENGTH_LONG).show();
             return false;
         }
         open(link);
@@ -349,7 +351,7 @@ public final class MainActivity extends Activity {
         try {
             startActivity(intent);
         } catch (ActivityNotFoundException nobody) {
-            Toast.makeText(this, R.string.no_app, Toast.LENGTH_LONG).show();
+            Toast.makeText(this, Words.get(this, R.string.no_app), Toast.LENGTH_LONG).show();
         }
     }
 
@@ -455,10 +457,13 @@ public final class MainActivity extends Activity {
         public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> answer, FileChooserParams wish) {
             if (choosing != null) choosing.onReceiveValue(null);
             choosing = answer;
+            // The page asks for one picture of a QR code, or for any files to send.
+            String[] kinds = wish.getAcceptTypes();
+            boolean picture = kinds != null && kinds.length == 1 && "image/*".equals(kinds[0]);
             Intent intent = new Intent(Intent.ACTION_GET_CONTENT)
                     .addCategory(Intent.CATEGORY_OPENABLE)
-                    .setType("*/*")
-                    .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+                    .setType(picture ? "image/*" : "*/*")
+                    .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, wish.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE);
             try {
                 startActivityForResult(intent, FILES);
                 return true;
@@ -565,7 +570,7 @@ public final class MainActivity extends Activity {
     private void call(int words) {
         Vibrator motor = getSystemService(Vibrator.class);
         if (motor != null) motor.vibrate(VibrationEffect.createWaveform(new long[] {0, 70, 60, 110, 60, 200}, -1));
-        if (away) Toast.makeText(this, words, Toast.LENGTH_LONG).show();
+        if (away) Toast.makeText(this, Words.get(this, words), Toast.LENGTH_LONG).show();
     }
 
     /**
@@ -591,6 +596,17 @@ public final class MainActivity extends Activity {
                 }
             });
             return true;
+        }
+
+        /** The language that the person has chosen, on whatever server's page that was. */
+        @JavascriptInterface
+        public String language() {
+            return Words.language(MainActivity.this);
+        }
+
+        @JavascriptInterface
+        public void speak(String language) {
+            Words.speak(MainActivity.this, language);
         }
 
         /** Opens a link that the person has pasted. Returns false if there is none in it. */
@@ -629,9 +645,33 @@ public final class MainActivity extends Activity {
             });
         }
 
+        /** Shares the picture of a QR code, or copies it. */
+        @JavascriptInterface
+        public boolean qr(String base64, boolean share) {
+            Uri picture;
+            try {
+                picture = Shelf.put(MainActivity.this, Base64.decode(base64, Base64.DEFAULT));
+            } catch (IOException | IllegalArgumentException failed) {
+                return false;
+            }
+            ClipData clip = ClipData.newUri(getContentResolver(), "tailzap", picture);
+            if (share) {
+                Intent message = new Intent(Intent.ACTION_SEND).setType("image/png")
+                        .putExtra(Intent.EXTRA_STREAM, picture).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                message.setClipData(clip);
+                goLater(Intent.createChooser(message, null));
+            } else {
+                copy(clip);
+            }
+            return true;
+        }
+
         @JavascriptInterface
         public void copy(String text) {
-            final ClipData clip = ClipData.newPlainText("tailzap", text);
+            copy(ClipData.newPlainText("tailzap", text));
+        }
+
+        private void copy(final ClipData clip) {
             if (Build.VERSION.SDK_INT >= 33) {
                 // The link holds a secret, so Android should not show it on the screen.
                 PersistableBundle extras = new PersistableBundle();

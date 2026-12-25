@@ -2,6 +2,8 @@
 //! server, and `cargo xtask build` both. `cargo xtask pack` also puts everything into `ready`, a
 //! folder that can go online without Rust.
 
+mod licences;
+
 use std::error::Error;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -42,6 +44,9 @@ fn main() -> Result {
 /// the camera picture, and the voices.
 const PROGRAMS: [&str; 4] = ["tz-web", "tz-cipher", "tz-face", "tz-voice"];
 
+/// The handshake server. It isn't a part of the page, but goes online together with it.
+const SERVER: &str = "tz-signal";
+
 /// The page: everything in `web`, the programs, and the networks for the camera picture.
 fn web(root: &Path) -> Result {
     let dist = root.join("dist");
@@ -50,6 +55,8 @@ fn web(root: &Path) -> Result {
     }
     copy(&root.join("web"), &dist)?;
     copy(&root.join("crates/tz-face/models"), &dist.join("networks"))?;
+    let all: Vec<&str> = PROGRAMS.into_iter().chain([SERVER]).collect();
+    licences::write(root, &all, &dist.join("licences.txt"))?;
     run(Command::new(env!("CARGO"))
         .current_dir(root)
         .args(["build", "--release", "--target", TARGET])
@@ -98,7 +105,7 @@ fn server(root: &Path) -> Result {
     }
     run(Command::new(tool)
         .arg("--release")
-        .current_dir(root.join("crates/tz-signal")))
+        .current_dir(root.join("crates").join(SERVER)))
 }
 
 /// Everything that Cloudflare needs, already built.
