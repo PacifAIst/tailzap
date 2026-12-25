@@ -14,7 +14,7 @@
   <a href="https://whydonate.com/fundraising/support-100-free-open-source-github-repositories"><img src="assets/donate.png" alt="Donate" height="60"></a>
 </p>
 
-<p align="center"><img src="assets/screens.webp" width="828" alt="Eight phone screens: the first page with its safety badges, the link with a QR code, a call with a big 3D heart, a man with a top hat, sunglasses and a gold chain on a drawn beach, a woman who picks a space background, the chat with a picture that has arrived, a call without video where only the logo shows, and the safety window with six digits"></p>
+<p align="center"><img src="assets/screens.webp" width="828" alt="Eight phone screens: the first page with twelve squares and a button for each of the four languages, the link with a QR code that can be copied and saved, a call with a burst of 3D hearts, a man with a top hat, sunglasses and a gold chain on a drawn beach, a woman who picks a space background, the chat with a picture that has arrived, a call without video where only the logo shows, and the safety window with six digits"></p>
 
 Full-screen video chat for two people who know each other, with 3D splashes, silly hats and drawn backgrounds. It runs in the browser, and there is an Android app too. No account. Everything goes straight from one device to the other, encrypted with keys that resist quantum computers and change every two minutes.
 

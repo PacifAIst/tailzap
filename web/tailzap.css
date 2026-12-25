@@ -161,7 +161,7 @@ main > section, .top, .tail, .frame, .deck, #call { display: none; }
 @media (max-width: 759px) and (orientation: portrait) {
   :root { --edge: max(18px, env(safe-area-inset-left)); }
   .tail { top: calc(148px + 8dvh); bottom: auto; right: -120px; height: 520px; }
-  [data-stage="join"] .tail { top: calc(190px + 8dvh); }
+  [data-stage="join"] .tail { top: calc(190px + 8dvh); } [data-stage="server"] .tail { top: calc(260px + 8dvh); }
 }
 @media (min-width: 760px) {
   :root { --u: clamp(.82px, 100dvh / 600, 1.1px); }
@@ -176,6 +176,7 @@ main > section, .top, .tail, .frame, .deck, #call { display: none; }
   .tail { right: 9vw; height: 88vh; }
 }
 @media (min-width: 760px) and (max-width: 1099px) { .tail { right: 2vw; } }
+@media (min-width: 760px) and (orientation: portrait) { .tail { height: 47vh; } }
 @media (min-width: 1100px) {
   #home .badges { grid-template-columns: repeat(6, minmax(0, 1fr)); max-width: calc(840 * var(--u)); }
 }
