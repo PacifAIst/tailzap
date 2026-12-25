@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Manuel Herrador Muñoz
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! Cuts people out of the picture, so that something else can be behind them.
 
 use tz_wire::face::MASK;

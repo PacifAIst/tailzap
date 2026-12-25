@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Manuel Herrador Muñoz
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! The page of tailzap.
 //!
 //! `app` decides what happens. `call` is the connection between the two browsers, `server` the one

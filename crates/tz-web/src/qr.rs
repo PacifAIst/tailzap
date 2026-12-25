@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Manuel Herrador Muñoz
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! The link as a QR code: on the page, and as a picture that can be sent.
 
 use std::fmt::Write as _;

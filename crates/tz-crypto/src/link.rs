@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Manuel Herrador Muñoz
+// SPDX-License-Identifier: AGPL-3.0-only
+
 use base64ct::{Base64UrlUnpadded, Encoding};
 use zeroize::Zeroizing;
 

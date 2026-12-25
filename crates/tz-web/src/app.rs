@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Manuel Herrador Muñoz
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! The page as a whole: what happens after a tap, a message or a lost connection.
 //!
 //! This file is about getting together and staying together. `link` brings links in and out, `studio`

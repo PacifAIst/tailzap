@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Manuel Herrador Muñoz
+// SPDX-License-Identifier: AGPL-3.0-only
+
 // Loads the program that looks at the camera picture, in a worker. It is written in Rust: crates/tz-face.
 import init from "./tz_face.js";
 

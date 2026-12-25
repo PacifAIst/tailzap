@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Manuel Herrador Muñoz
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! One hybrid key exchange: X25519 and ML-KEM-1024 side by side. Breaking the result needs both.
 
 use libcrux_ml_kem::mlkem1024;

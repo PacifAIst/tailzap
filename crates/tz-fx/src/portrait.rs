@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Manuel Herrador Muñoz
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! The camera picture with things to wear on it, and with something else behind the person.
 
 use tz_wire::face::{Head, ZOOM};

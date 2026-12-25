@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Manuel Herrador Muñoz
+// SPDX-License-Identifier: AGPL-3.0-only
+
 // The real Android app on an emulated phone, in real calls with a browser on this computer.
 //
 // Needs an emulator that is running, with a web view of version 141 or newer, and the app on it, built for

@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Manuel Herrador Muñoz
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! Turns a shape into triangles ("surface nets"): one corner in every little cube that the surface
 //! runs through, and a square between the four cubes around every edge that it crosses.
 

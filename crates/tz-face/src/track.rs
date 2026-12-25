@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Manuel Herrador Muñoz
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! Follows one face from picture to picture.
 
 use tz_wire::face::{Cut, Head, Look};

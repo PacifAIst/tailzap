@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Manuel Herrador Muñoz
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! Tells from the points of a face where the head is and how it is turned.
 
 use tz_wire::face::{Head, ZOOM};

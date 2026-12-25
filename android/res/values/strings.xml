@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Copyright (C) 2026 Manuel Herrador Muñoz
+     SPDX-License-Identifier: AGPL-3.0-only -->
 <resources>
     <string name="name">tailzap</string>
     <!-- The server that the app starts with. If it is empty, the app asks. build.sh can put yours here. -->

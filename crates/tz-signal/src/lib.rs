@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Manuel Herrador Muñoz
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! The handshake server of tailzap.
 //!
 //! It introduces two browsers to each other. After that, sound, picture and text go directly from

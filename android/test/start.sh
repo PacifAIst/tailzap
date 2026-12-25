@@ -1,4 +1,6 @@
 #!/bin/sh
+# Copyright (C) 2026 Manuel Herrador Muñoz
+# SPDX-License-Identifier: AGPL-3.0-only
 #
 # Installs the app on the phone or emulator that adb knows, starts it, opens a shared link, and looks
 # whether it is still alive. Leaves two pictures in android/out.

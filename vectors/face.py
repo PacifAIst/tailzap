@@ -1,3 +1,6 @@
+# Copyright (C) 2026 Manuel Herrador Muñoz
+# SPDX-License-Identifier: AGPL-3.0-only
+
 """Runs the three networks with Google's own engine and writes what it answers to face.json.
 
 tz-face has an engine of its own and must give the same answers. This only needs to run again if the

@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Manuel Herrador Muñoz
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! Soft shapes. A shape is a function that says how far a point is from its surface, with negative
 //! numbers inside.
 

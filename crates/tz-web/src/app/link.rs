@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Manuel Herrador Muñoz
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! How links get in and out: opened, pasted, typed or scanned, and copied or shared.
 
 use js_sys::{Array, Object, Reflect};

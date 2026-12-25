@@ -1,3 +1,6 @@
+<!-- Copyright (C) 2026 Manuel Herrador Muñoz
+     SPDX-License-Identifier: AGPL-3.0-only -->
+
 # Security
 
 tailzap is young, and nobody outside the project has reviewed it. Please don't bet your safety on it yet.

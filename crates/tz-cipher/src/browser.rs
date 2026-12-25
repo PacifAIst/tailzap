@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Manuel Herrador Muñoz
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! Connects the cipher to the browser: messages to and from the page, frames to and from the call.
 
 use std::cell::RefCell;

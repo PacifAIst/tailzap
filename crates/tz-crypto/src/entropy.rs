@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Manuel Herrador Muñoz
+// SPDX-License-Identifier: AGPL-3.0-only
+
 /// A source of random bytes. Tests use a fixed one, so results can be repeated.
 pub trait Entropy {
     /// Fills `out` with random bytes.

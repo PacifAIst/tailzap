@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Manuel Herrador Muñoz
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! The encryption of tailzap.
 //!
 //! Everything here is pure computation: no network, no clock, no browser. The caller passes in the

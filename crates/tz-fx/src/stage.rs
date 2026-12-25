@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Manuel Herrador Muñoz
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! Draws the splashes on a transparent canvas that lies over the picture.
 
 use tz_wire::face::Head;

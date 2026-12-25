@@ -1,3 +1,6 @@
+<!-- Copyright (C) 2026 Manuel Herrador Muñoz
+     SPDX-License-Identifier: AGPL-3.0-only -->
+
 # tailzap: build plan
 
 **Status, 25 December 2026: everything below is built and online, and calls work between real Android phones and browsers. Open: iPhones, battery use, and a review of the encryption by somebody else.**

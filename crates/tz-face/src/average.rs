@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Manuel Herrador Muñoz
+// SPDX-License-Identifier: AGPL-3.0-only AND Apache-2.0
+
 //! The average face, in centimetres. The middle of the head is 0, x goes to the right of the picture,
 //! y up and z towards the camera.
 //!

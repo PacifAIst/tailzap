@@ -1,3 +1,6 @@
+/* Copyright (C) 2026 Manuel Herrador Muñoz
+   SPDX-License-Identifier: AGPL-3.0-only */
+
 /* One blue field, one cat's tail. Everything else stays quiet. */
 @font-face { font-family: "Mochiy Pop One"; src: url("fonts/mochiy-pop-one.woff2") format("woff2"); font-display: swap; }
 @font-face { font-family: "M PLUS Rounded"; src: url("fonts/m-plus-rounded-500.woff2") format("woff2"); font-weight: 500; font-display: swap; }

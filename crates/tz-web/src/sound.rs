@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Manuel Herrador Muñoz
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! The sounds of the splashes and of the zap. The browser's own synthesizer plays them, so there is
 //! nothing to load.
 

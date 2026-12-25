@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Manuel Herrador Muñoz
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! Light, smoke and confetti: flat pieces that always face us. The graphics card draws all of them at
 //! once, so a hundred cost hardly more than one.
 

@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Manuel Herrador Muñoz
+// SPDX-License-Identifier: AGPL-3.0-only
+
 // Two people in two browser windows, with the cameras that Chromium makes up for tests.
 import assert from "node:assert/strict";
 import { chromium } from "playwright-core";

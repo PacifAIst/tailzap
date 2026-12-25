@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Manuel Herrador Muñoz
+// SPDX-License-Identifier: AGPL-3.0-only
+
 // A small internet on one Linux computer (needs root). Two people sit behind their own routers, and
 // person A also has a mobile network:
 //

@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Copyright (C) 2026 Manuel Herrador Muñoz
+     SPDX-License-Identifier: AGPL-3.0-only -->
 <!--
   What tailzap may do on a phone, and why. It has no permission to read your files, contacts, messages or
   place, because it doesn't need them.

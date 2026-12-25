@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Manuel Herrador Muñoz
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! Hashing and key derivation: SHA-512 and HKDF-SHA-512, always with a label.
 
 use hkdf::Hkdf;

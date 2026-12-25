@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Manuel Herrador Muñoz
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! Files on their way, in both directions. See `tz_wire::files` for what the two pages say.
 //!
 //! A file is read in slices, and every slice leaves in pieces. Not more than a little is on the way

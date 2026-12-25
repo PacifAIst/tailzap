@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Manuel Herrador Muñoz
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! How messages are written as bytes: `[kind 1]`, then for each part `[length 4][bytes]`.
 
 /// Writes a message.

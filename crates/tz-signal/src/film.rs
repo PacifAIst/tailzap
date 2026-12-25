@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Manuel Herrador Muñoz
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! The picture and the title of a film on YouTube, for the chat.
 //!
 //! The page can't ask YouTube itself: it talks to no other site, and YouTube would learn who is

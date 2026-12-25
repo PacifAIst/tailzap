@@ -1,4 +1,6 @@
 #!/bin/sh
+# Copyright (C) 2026 Manuel Herrador Muñoz
+# SPDX-License-Identifier: AGPL-3.0-only
 #
 # Makes a certificate for the test server on this computer, as the emulated phone sees it (10.0.2.2).
 # Only apps built with LAB=<folder>/ca.pem trust it.

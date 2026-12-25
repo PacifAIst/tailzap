@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Manuel Herrador Muñoz
+// SPDX-License-Identifier: AGPL-3.0-only
+
 // Holds a photo in front of the camera. `window.pose` says how: how far it is moved, as a part of the
 // height of the picture, how large it is, and how far it is turned, in degrees. A function of the seconds
 // may say it too. `window.wall` is the colour of everything around the photo.

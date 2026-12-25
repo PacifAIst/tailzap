@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Manuel Herrador Muñoz
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! Seals the messages that go through the handshake server.
 
 use chacha20poly1305::aead::{Aead, KeyInit};

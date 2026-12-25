@@ -1,3 +1,6 @@
+<!-- Copyright (C) 2026 Manuel Herrador Muñoz
+     SPDX-License-Identifier: AGPL-3.0-only -->
+
 <p align="center"><img src="web/icon.svg" width="112" alt="A ginger cat's tail that ends in a lightning bolt"></p>
 
 <h1 align="center">tailzap</h1>

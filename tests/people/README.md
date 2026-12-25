@@ -1,3 +1,6 @@
+<!-- Copyright (C) 2026 Manuel Herrador Muñoz
+     SPDX-License-Identifier: AGPL-3.0-only -->
+
 # People who don't exist
 
 The tests need faces, and nobody should have to lend theirs. These four portraits were made by an AI. They

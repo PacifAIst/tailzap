@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Manuel Herrador Muñoz
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! A whole call between two ciphers, with a server in between that only sees what a server sees.
 
 use tz_cipher::Cipher;

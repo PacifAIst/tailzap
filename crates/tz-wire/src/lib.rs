@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Manuel Herrador Muñoz
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! What the parts of tailzap say to each other.
 //!
 //! - [`room`]: the page and the handshake server.

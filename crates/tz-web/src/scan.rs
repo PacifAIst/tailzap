@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Manuel Herrador Muñoz
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! Reads the QR code of a link, with the camera or from a picture. Both stay on this device.
 
 use std::cell::Cell;

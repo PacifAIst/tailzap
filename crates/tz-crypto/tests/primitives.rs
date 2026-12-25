@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Manuel Herrador Muñoz
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! Checks the libraries that do the maths against official numbers and against each other.
 
 use libcrux_ml_kem::mlkem1024 as libcrux;

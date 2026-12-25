@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Manuel Herrador Muñoz
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! What the page and the worker that holds the keys say to each other.
 
 use crate::bytes::{nothing, number, one_part, one_text, pack, parts, text};

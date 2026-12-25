@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Manuel Herrador Muñoz
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! Says everything at the same pitch.
 //!
 //! A hundred times a second, this takes the last bit of sound apart, forgets when each of its tones

@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Manuel Herrador Muñoz
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! Runs the network that finds people.
 //!
 //! Its steps are more varied than those of the face networks, so this does one after the other, in

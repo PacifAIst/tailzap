@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Manuel Herrador Muñoz
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! Things to wear. All lengths are in centimetres on the average head: its middle is 0, the eyes are
 //! at a height of 2.6, the forehead ends at 8.3, the chin at -9.4, and the tip of the nose is 7.5 in
 //! front.

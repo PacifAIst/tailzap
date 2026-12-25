@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Manuel Herrador Muñoz
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! Links to YouTube, and where the page gets a small picture of the film.
 //!
 //! The person who sends a link asks their own tailzap server for the picture, and passes it on with the

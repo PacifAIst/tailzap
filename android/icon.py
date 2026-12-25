@@ -1,3 +1,6 @@
+# Copyright (C) 2026 Manuel Herrador Muñoz
+# SPDX-License-Identifier: AGPL-3.0-only
+
 """Draws the app's icon from the same lines as web/icon.svg. Android can't draw dashed lines, so every ring of
 the tail becomes a line of its own.
 

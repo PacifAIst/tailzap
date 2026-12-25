@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Manuel Herrador Muñoz
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! The small picture that belongs to a link to YouTube. The sender gets it from the own server, and
 //! passes it on with the message. See `tz_wire::tube`.
 

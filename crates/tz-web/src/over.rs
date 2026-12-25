@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Manuel Herrador Muñoz
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! What the page says when a call ends or can't start.
 
 use crate::dom::{by_id, page, set};

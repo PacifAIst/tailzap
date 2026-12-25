@@ -1,3 +1,6 @@
+# Copyright (C) 2026 Manuel Herrador Muñoz
+# SPDX-License-Identifier: AGPL-3.0-only
+
 [package]
 name = "tz-signal"
 description = "The handshake server of tailzap, for Cloudflare Workers"

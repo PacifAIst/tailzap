@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Manuel Herrador Muñoz
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! Everything that tailzap draws: the eight splashes, the twelve things to wear, and the eight
 //! backdrops.
 //!

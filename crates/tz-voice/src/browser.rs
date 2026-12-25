@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Manuel Herrador Muñoz
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! The voices, as the browser's sound thread uses them. See `web/voice.js`.
 
 use tz_wire::voice::Voice;

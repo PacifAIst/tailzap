@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Manuel Herrador Muñoz
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! The language of the page: English, Spanish, Japanese or Chinese. One tap changes it.
 //!
 //! `index.html` is written in English. At the start, this file goes through it once and remembers every

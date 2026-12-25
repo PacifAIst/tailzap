@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Manuel Herrador Muñoz
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! The cat's tail on the first page. It sways, and its tip leans towards the pointer.
 
 use std::cell::{Cell, RefCell};

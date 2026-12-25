@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Manuel Herrador Muñoz
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! Splashes on the canvas over the picture, and the pictures on the buttons of both trays.
 
 use std::cell::{Cell, RefCell};

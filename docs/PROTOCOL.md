@@ -1,3 +1,6 @@
+<!-- Copyright (C) 2026 Manuel Herrador Muñoz
+     SPDX-License-Identifier: AGPL-3.0-only -->
+
 # The tailzap protocol, version 1
 
 This is every byte that tailzap adds on top of WebRTC. `crates/tz-crypto` implements it, and

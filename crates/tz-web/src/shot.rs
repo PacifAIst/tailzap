@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Manuel Herrador Muñoz
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! A picture of the call, as this person sees it: both people, and a splash if there is one.
 
 use std::cell::Cell;

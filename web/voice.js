@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Manuel Herrador Muñoz
+// SPDX-License-Identifier: AGPL-3.0-only
+
 // Changes the voice, in the browser's sound thread. The program is written in Rust: crates/tz-voice.
 import "./decoder.js";
 import { initSync, Mouth } from "./tz_voice.js";

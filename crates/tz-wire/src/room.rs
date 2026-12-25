@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Manuel Herrador Muñoz
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! What the page and the handshake server say to each other.
 //!
 //! The server's own messages are text. Messages from the other person are binary, and sealed.

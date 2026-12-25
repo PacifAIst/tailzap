@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Manuel Herrador Muñoz
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! The sound booth: gives the microphone another voice. See `tz-voice`.
 
 use std::cell::RefCell;

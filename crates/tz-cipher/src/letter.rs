@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Manuel Herrador Muñoz
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! What one browser writes to the other through the handshake server. Always sealed.
 
 use tz_wire::bytes::{nothing, number, one_part, one_text, pack, parts, text};

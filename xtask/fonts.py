@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# Copyright (C) 2026 Manuel Herrador Muñoz
+# SPDX-License-Identifier: AGPL-3.0-only
+
 """Makes the fonts of the page. They only have the characters that it needs, so they stay small.
 
 A browser loads the ones for Japanese and Chinese only when someone reads the page in that language. Run

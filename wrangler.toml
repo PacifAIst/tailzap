@@ -1,3 +1,6 @@
+# Copyright (C) 2026 Manuel Herrador Muñoz
+# SPDX-License-Identifier: AGPL-3.0-only
+
 # tailzap on Cloudflare's free plan: the page as static files, and one Durable Object per room.
 name = "tailzap"
 main = "crates/tz-signal/build/index.js"

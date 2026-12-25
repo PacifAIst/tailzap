@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Manuel Herrador Muñoz
+// SPDX-License-Identifier: AGPL-3.0-only
+
 // What the other person hears: changed voices, and packets that tell nothing.
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";

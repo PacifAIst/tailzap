@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Manuel Herrador Muñoz
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! Encrypts audio frames, video frames, messages and files with the keys of one epoch.
 //!
 //! ```text

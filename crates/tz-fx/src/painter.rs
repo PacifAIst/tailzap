@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Manuel Herrador Muñoz
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! Draws figures with the graphics card.
 
 use js_sys::{Float32Array, Uint16Array};

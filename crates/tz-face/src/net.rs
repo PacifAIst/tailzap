@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Manuel Herrador Muñoz
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! Runs a face network.
 //!
 //! This is not a general engine. Both face networks repeat one block: look at the neighbours of a

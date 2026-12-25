@@ -1,4 +1,6 @@
 #!/bin/sh
+# Copyright (C) 2026 Manuel Herrador Muñoz
+# SPDX-License-Identifier: AGPL-3.0-only
 #
 # Builds the Android app with the tools of the Android SDK and nothing else: no Gradle, no libraries,
 # nothing to download. First build the page, then this:

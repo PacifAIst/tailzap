@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Manuel Herrador Muñoz
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! What the two people do with each other during a call: messages, files, splashes and zaps.
 
 use std::cell::Cell;

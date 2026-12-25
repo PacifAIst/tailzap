@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Manuel Herrador Muñoz
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! Takes the trembling out of measured numbers.
 
 /// The "one euro filter" of Casiez, Roussel and Vogel (2012): calm while something stands still, and

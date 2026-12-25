@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Manuel Herrador Muñoz
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! Reads a network from a TensorFlow Lite file.
 //!
 //! Such a file is a "flat buffer": tables that say where to find other tables. This reads only what

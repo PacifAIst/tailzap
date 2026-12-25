@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Manuel Herrador Muñoz
+// SPDX-License-Identifier: AGPL-3.0-only
+
 // Calls between two real networks, each behind its own router. Needs Linux, root and coturn.
 import assert from "node:assert/strict";
 import { after, afterEach, before, describe, test } from "node:test";

@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Manuel Herrador Muñoz
+// SPDX-License-Identifier: AGPL-3.0-only
+
 // Things to wear and backgrounds, on a person who doesn't exist and is exactly where the test puts them.
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";

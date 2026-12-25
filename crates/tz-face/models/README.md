@@ -1,3 +1,6 @@
+<!-- Copyright (C) 2026 Manuel Herrador Muñoz
+     SPDX-License-Identifier: AGPL-3.0-only -->
+
 # The three networks
 
 They belong to [MediaPipe](https://github.com/google-ai-edge/mediapipe), Copyright 2020 The MediaPipe Authors, under the [Apache License 2.0](LICENSE). They are Google's own files, unchanged, from two npm packages.

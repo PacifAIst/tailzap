@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Manuel Herrador Muñoz
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! Takes sound apart into its frequencies, and puts it together again.
 
 use std::f32::consts::TAU;

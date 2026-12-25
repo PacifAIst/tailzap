@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Manuel Herrador Muñoz
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! Records one whole call with fixed random numbers in `vectors/tailzap-v1.json`, and checks that
 //! the code still produces exactly the same bytes. `vectors/check.py` recomputes the file from the
 //! written protocol, without any code from here.

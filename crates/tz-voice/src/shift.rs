@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Manuel Herrador Muñoz
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! Moves every sound up or down.
 //!
 //! The sound goes into a ring and is read again faster or slower. So the reader comes too close to

@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Manuel Herrador Muñoz
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! What two pages say to each other about files.
 //!
 //! One side offers a file. Nothing is sent before the other side wants it. Then pieces follow on a

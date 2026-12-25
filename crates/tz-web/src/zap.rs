@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Manuel Herrador Muñoz
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! The zap: a flash, a buzz, and the other person's screen shakes for a moment.
 
 use std::cell::Cell;

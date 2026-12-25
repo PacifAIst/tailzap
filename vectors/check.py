@@ -1,3 +1,6 @@
+# Copyright (C) 2026 Manuel Herrador Muñoz
+# SPDX-License-Identifier: AGPL-3.0-only
+
 """Recomputes vectors/tailzap-v1.json from docs/PROTOCOL.md, without any code from the crates.
 
     pip install kyber-py cryptography pynacl

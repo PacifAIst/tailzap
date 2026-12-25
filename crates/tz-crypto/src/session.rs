@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Manuel Herrador Muñoz
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! One call: agrees on keys, replaces them every two minutes, and encrypts with them.
 //!
 //! ```text

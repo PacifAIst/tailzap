@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Manuel Herrador Muñoz
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! Looks at the camera picture: finds a face and follows it, and cuts people out of the picture.
 //!
 //! Three small networks do the seeing. One finds a face anywhere in the picture (`find`), one finds

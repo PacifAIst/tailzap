@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Manuel Herrador Muñoz
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! Builds tailzap. `cargo xtask web` makes the page in `dist`, `cargo xtask server` the handshake
 //! server, and `cargo xtask build` both. `cargo xtask pack` also puts everything into `ready`, a
 //! folder that can go online without Rust.
@@ -155,4 +158,51 @@ fn copy(from: &Path, to: &Path) -> Result {
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The kinds of files that have a place for a few words. The others are named in the file NOTICE.
+    const KINDS: [&str; 13] = [
+        "css", "html", "java", "js", "md", "mjs", "py", "rs", "sh", "svg", "toml", "xml", "yml",
+    ];
+
+    #[test]
+    fn every_file_names_its_author_and_its_licence() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
+        let listed = Command::new("git")
+            .args(["ls-files", "--cached", "--others", "--exclude-standard"])
+            .current_dir(root)
+            .output();
+        let Some(listed) = listed.ok().filter(|listed| listed.status.success()) else {
+            return eprintln!("this copy of the project has no history, so nobody knows its files");
+        };
+        let listed = String::from_utf8(listed.stdout).unwrap();
+        let mut count = 0;
+        for name in listed.lines() {
+            let kind = name.rsplit('.').next().unwrap_or_default();
+            // The template is a form that other people fill in.
+            let file = root.join(name);
+            if !KINDS.contains(&kind)
+                || name.ends_with("pull_request_template.md")
+                || !file.exists()
+            {
+                continue;
+            }
+            let text = fs::read_to_string(file).unwrap();
+            let top: String = text.lines().take(5).collect::<Vec<_>>().join("\n");
+            assert!(
+                top.contains("Copyright (C) 2026 Manuel Herrador Muñoz"),
+                "{name} names no author"
+            );
+            assert!(
+                top.contains("SPDX-License-Identifier: AGPL-3.0-only"),
+                "{name} names no licence"
+            );
+            count += 1;
+        }
+        assert!(count > 150, "only {count} files");
+    }
 }

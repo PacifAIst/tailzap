@@ -1,0 +1,50 @@
+tailzap
+Copyright (C) 2026 Manuel Herrador Muñoz
+
+SPDX-License-Identifier: AGPL-3.0-only
+
+This program is free software: you can redistribute it and/or modify it under the terms of version 3 of the
+GNU Affero General Public License, as published by the Free Software Foundation. The whole licence is in the
+file LICENSE.
+
+This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the
+implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the licence for more details.
+
+Every file says this at its top, in two lines. Files that can't, such as pictures and JSON files, belong to the
+same author and have the same licence, unless they are listed below.
+
+
+THE NAME AND THE LOGO
+
+The licence covers the code, the drawings and the texts. Under its section 7(e), it gives no right to use the
+name "tailzap" or its logo, the ginger tail that ends in a lightning bolt, as a name or a logo of your own.
+They belong to Manuel Herrador Muñoz. If you publish a changed version, give it another name and another logo.
+You may always say that it is based on tailzap.
+
+
+OTHER TERMS
+
+If the AGPL doesn't suit you, for example because you want to use tailzap in a product whose source code stays
+closed, ask the author for another licence: https://github.com/PacifAIst
+
+
+PARTS BY OTHER PEOPLE
+
+web/fonts
+    Mochiy Pop One       Copyright 2020 The MochiyPop Project Authors
+    M PLUS Rounded 1c    Copyright 2016 The Rounded M+ Project Authors
+    ZCOOL KuaiLe         Copyright 2018 The ZCOOL KuaiLe Project Authors
+    SIL Open Font License 1.1, see web/fonts/LICENSE.txt
+
+crates/tz-face/models/*.tflite, and the points in crates/tz-face/src/average.rs
+    Copyright 2020 The MediaPipe Authors
+    Apache License 2.0, see crates/tz-face/models/LICENSE
+
+tests/people/*.jpg
+    From faker-js/assets-person-portrait, CC0 1.0
+
+vectors/mlkem1024-nist.json
+    Test values of the National Institute of Standards and Technology (USA), not subject to copyright there
+
+The programs of the page and of the server also contain libraries from crates.io. `cargo xtask web` writes their
+names, authors and licences into dist/licences.txt, which goes online together with the page.

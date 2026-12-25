@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Manuel Herrador Muñoz
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! The call on the whole screen. After a few seconds without a touch, the buttons get out of the way.
 
 use std::cell::Cell;

@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Manuel Herrador Muñoz
+// SPDX-License-Identifier: AGPL-3.0-only
+
 use tz_crypto::{Entropy, Error, LinkSecret, Reply, Role, Session, Stream, Timers};
 use tz_wire::keys::{Order, Report};
 

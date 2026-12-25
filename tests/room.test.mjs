@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Manuel Herrador Muñoz
+// SPDX-License-Identifier: AGPL-3.0-only
+
 // The handshake server, running in Cloudflare's own runtime.
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";

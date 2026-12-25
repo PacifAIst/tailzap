@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Manuel Herrador Muñoz
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! Connects the tracker to the page. It runs in a worker of its own, so that the page and the
 //! encryption never wait for it.
 

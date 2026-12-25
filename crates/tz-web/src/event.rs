@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Manuel Herrador Muñoz
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! Everything that can happen, in one queue.
 //!
 //! Buttons, timers, the server, the keys and the call all put their news here, and one loop takes

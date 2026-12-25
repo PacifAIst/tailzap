@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Manuel Herrador Muñoz
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! Our Android app, if the page runs inside it.
 //!
 //! The app shows this same page, and does a few things that a page can't do there by itself. It is

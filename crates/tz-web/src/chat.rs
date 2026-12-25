@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Manuel Herrador Muñoz
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! The chat: what was said, files with their buttons, and emoji.
 //!
 //! While the panel is closed, new messages float over the picture for a while.

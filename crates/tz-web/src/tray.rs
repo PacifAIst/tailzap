@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Manuel Herrador Muñoz
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! The four trays over the picture: splashes, things to wear, backgrounds and voices. At most one of
 //! them is open.
 

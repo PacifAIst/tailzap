@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Manuel Herrador Muñoz
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! What can be behind a person.
 //!
 //! Every place is a drawing in `web/places`, and something in front of it that moves. The drawings

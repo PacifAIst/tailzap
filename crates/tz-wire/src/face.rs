@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Manuel Herrador Muñoz
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! What the page and the tracker say to each other.
 //!
 //! First the page says what the tracker should be able to do ([`Skill`]). The tracker loads what it

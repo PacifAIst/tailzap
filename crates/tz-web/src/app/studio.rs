@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Manuel Herrador Muñoz
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! The own picture and sound: camera, microphone, things to wear, backgrounds and voices.
 
 use std::rc::Rc;

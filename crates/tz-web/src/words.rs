@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Manuel Herrador Muñoz
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! Everything that the page says, in its four languages.
 //!
 //! The English words are the key: `say!("Hang up")` in the code, and the same words in `index.html`.

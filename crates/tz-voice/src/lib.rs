@@ -1,3 +1,6 @@
+// Copyright (C) 2026 Manuel Herrador Muñoz
+// SPDX-License-Identifier: AGPL-3.0-only
+
 //! Four other voices, made while you speak.
 //!
 //! High and deep move every sound up or down (`shift`). The robot says everything at the same pitch
