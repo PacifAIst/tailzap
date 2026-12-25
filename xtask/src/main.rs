@@ -64,11 +64,10 @@ fn web(root: &Path) -> Result {
         .current_dir(root)
         .args(["build", "--release", "--target", TARGET])
         .args(PROGRAMS.iter().flat_map(|name| ["-p", name])))?;
-    let target = env::var_os("CARGO_TARGET_DIR").map_or_else(|| root.join("target"), PathBuf::from);
     for name in PROGRAMS.map(|name| name.replace('-', "_")) {
         Bindgen::new()
             .input_path(
-                target
+                target(root)
                     .join(TARGET)
                     .join("release")
                     .join(&name)
@@ -100,15 +99,39 @@ fn web(root: &Path) -> Result {
     Ok(())
 }
 
-/// The handshake server, with Cloudflare's own build tool.
+/// The version of Cloudflare's build tool that belongs to the library `worker` in `Cargo.lock`. Newer ones
+/// refuse to build with an older library.
+const WORKER_BUILD: &str = "0.9.0";
+
+/// The handshake server, with Cloudflare's own build tool. If it isn't on this computer in the right
+/// version, it is installed into the folder `target`, where it doesn't get in the way of anything else.
 fn server(root: &Path) -> Result {
-    let tool = "worker-build";
-    if Command::new(tool).arg("--version").output().is_err() {
-        run(Command::new(env!("CARGO")).args(["install", "--quiet", tool]))?;
+    let fits = |tool: &Path| {
+        let said = Command::new(tool).arg("--version").output();
+        let said = said.map(|said| String::from_utf8_lossy(&said.stdout).into_owned());
+        said.is_ok_and(|said| said.split_whitespace().last() == Some(WORKER_BUILD))
+    };
+    let mut tool = PathBuf::from("worker-build");
+    if !fits(&tool) {
+        let folder = target(root).join("tools");
+        tool = folder
+            .join("bin")
+            .join(format!("worker-build{}", env::consts::EXE_SUFFIX));
+        if !fits(&tool) {
+            run(Command::new(env!("CARGO"))
+                .args(["install", "--quiet", "--locked", "worker-build"])
+                .args(["--version", WORKER_BUILD, "--root"])
+                .arg(&folder))?;
+        }
     }
     run(Command::new(tool)
         .arg("--release")
         .current_dir(root.join("crates").join(SERVER)))
+}
+
+/// Where cargo puts what it builds.
+fn target(root: &Path) -> PathBuf {
+    env::var_os("CARGO_TARGET_DIR").map_or_else(|| root.join("target"), PathBuf::from)
 }
 
 /// Everything that Cloudflare needs, already built.
@@ -168,6 +191,17 @@ mod tests {
     const KINDS: [&str; 13] = [
         "css", "html", "java", "js", "md", "mjs", "py", "rs", "sh", "svg", "toml", "xml", "yml",
     ];
+
+    #[test]
+    fn the_build_tool_belongs_to_the_library() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
+        let lock = fs::read_to_string(root.join("Cargo.lock")).unwrap();
+        let (_, library) = lock.split_once("name = \"worker\"\nversion = \"").unwrap();
+        assert!(
+            library.starts_with(WORKER_BUILD),
+            "please change WORKER_BUILD too"
+        );
+    }
 
     #[test]
     fn every_file_names_its_author_and_its_licence() {
