@@ -31,11 +31,13 @@ const pressKey = (name) => shell(`input keyevent KEYCODE_${name}`);
 function loudness() {
   const time = (text) => Date.parse(`2026-${text.replace(" ", "T")}Z`);
   const now = time(shell("date '+%m-%d %H:%M:%S'").trim());
-  let [speaker, listening] = [false, false];
+  let [output, speaker, listening] = [false, false, false];
   const levels = [-200];
   for (const line of shell("dumpsys media.audio_flinger").split("\n")) {
-    if (/^\s*Output thread/.test(line)) [speaker, listening] = [false, false];
-    if (/Output devices?:/.test(line)) speaker = /OUT_SPEAKER/.test(line);
+    // The microphone has the same kind of list, and it mentions the loudspeaker too.
+    const [, way] = line.match(/^[-\s]*(Output|Input) thread/) ?? [];
+    if (way) [output, speaker, listening] = [way === "Output", false, false];
+    if (/Output devices?:/.test(line)) speaker = output && /OUT_SPEAKER/.test(line);
     if (/Signal power history/.test(line)) listening = speaker && /1000\.0 ms/.test(line);
     // The time, and then the level in this second and in up to nine more.
     const [, start, numbers] = (listening && line.match(/^\s*(\d\d-\d\d [\d:.]+): (.*)/)) || [];

@@ -327,8 +327,10 @@ test("fifty splashes in a row don't stop the picture", async () => {
   // A busy computer may stumble, but the picture has to go on.
   const share = (1_000 * ((await frozen()) - before)) / (Date.now() - start);
   assert.ok(share < 0.1, `the picture stood still for ${Math.round(100 * share)}% of the time`);
-  await a.waitForTimeout(3_000);
-  assert.equal(await painted(b, "#fx"), 0);
+  // The last one goes too. On a slow computer, it may only have arrived a moment ago.
+  for (const end = Date.now() + 15_000; (await painted(b, "#fx")) > 0; await b.waitForTimeout(500)) {
+    assert.ok(Date.now() < end, "a splash stays forever");
+  }
   await flowing(a, b);
   await close(a, b);
 });

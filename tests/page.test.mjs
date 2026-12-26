@@ -168,7 +168,7 @@ test("a call starts at once, and the safety page has the small print", async () 
   await a.click("#home [data-do=about]");
   assert.equal(await a.textContent("#about-title"), "Extremely post-quantum privacy features");
   assert.match(await a.textContent("#about"), /about 1 in 5 can’t connect/);
-  assert.ok(await a.isVisible("#about .donate"));
+  await a.waitForSelector("#about .donate");
   await a.click("#about [data-do=close]");
   await a.click("[data-do=start]");
   await until(a, "invite");
