@@ -24,8 +24,8 @@ after(async () => {
 const open = (link, more = {}) => person(browser, link ?? server.url, { before: spy, ...more });
 const close = (...pages) => Promise.all(pages.map((page) => page.context().close()));
 const speak = (page, name) => page.click(`#speak-${name}`);
-/** What an element says. Japanese titles have invisible places where a line may end. */
-const says = async (page, what) => (await page.textContent(what)).replaceAll("\u200b", "");
+/** What an element says, without the invisible marks for the ends of lines in Japanese and Chinese. */
+const says = async (page, what) => (await page.textContent(what)).replaceAll(/[\u200b\u2060]/g, "");
 
 /** Everything on the page that people can read or hear, visible or not. */
 const words = (page) =>

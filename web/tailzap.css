@@ -52,10 +52,10 @@ body {
 }
 h1, h2, h3 { font-family: var(--pop); font-weight: 400; margin: 0; text-wrap: balance; }
 h1 { font-size: calc(37 * var(--u)); line-height: 1.06; }
-/* Japanese has no spaces. Its short texts say where a new line may start, and some browsers find such places
-   themselves. */
+/* Japanese has no spaces. Its titles say where a new line may start. For the others, some browsers find good
+   places themselves. */
 :lang(ja) :is(h1, h2, h3, .big, .link, .badges li) { word-break: keep-all; overflow-wrap: anywhere; }
-:lang(ja) :is(h1, h2, h3, .big, .link, .badges li) { word-break: auto-phrase; }
+:lang(ja) :is(h2, h3, .big, .link) { word-break: auto-phrase; }
 h2 { font-size: 25px; line-height: 1.2; }
 h3 { font-size: 20px; line-height: 1.2; }
 p { margin: 0; }

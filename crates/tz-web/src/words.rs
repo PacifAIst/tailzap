@@ -6,7 +6,8 @@
 //! The English words are the key: `say!("Hang up")` in the code, and the same words in `index.html`.
 //! Without a line here, the code doesn't compile, and a test fails for the page. Words in curly
 //! brackets are filled in later. Japanese has no spaces, so `\u{200b}` says where a title may start a
-//! new line. See `language.rs` for how a text finds its way onto the page.
+//! new line. In Chinese, that is possible everywhere except at `\u{2060}`. See `language.rs` for how a
+//! text finds its way onto the page.
 //!
 //! Japanese and Chinese have fonts with only the characters that are in here. After a change, run
 //! `xtask/fonts.py`, or new characters look different from the others.
@@ -19,7 +20,7 @@ pub const WORDS: &[[&str; 4]] = &[
     ["Language", "Idioma", "言語", "语言"],
     ["Donate", "Donar", "寄付", "捐赠"],
     ["Connection settings", "Ajustes de conexión", "接続の\u{200b}設定", "连接设置"],
-    ["Video calls for two.", "Videollamadas para dos.", "ふたりの\u{200b}ビデオ通話。", "两个人的视频通话。"],
+    ["Video calls for two.", "Videollamadas para dos.", "ふたりの\u{200b}ビデオ通話。", "两个人的视\u{2060}频通话。"],
     ["Send a link. They tap it. You see each other.", "Envía un enlace, lo abren y empieza la llamada.", "リンクを送る。相手が開く。すぐに会える。", "发个链接，对方点开，马上见面。"],
     ["Start a call", "Iniciar llamada", "通話を始める", "开始通话"],
     ["Start without video", "Iniciar sin vídeo", "ビデオなしで始める", "不开视频开始"],
@@ -36,7 +37,7 @@ pub const WORDS: &[[&str; 4]] = &[
     ["Post-quantum", "Poscuántico", "耐量子\u{200b}暗号", "抗量子加密"],
     ["No server in between", "Sin servidor en medio", "サーバーを\u{200b}通さない", "不经过服务器"],
     ["Locked twice", "Doble cifrado", "二重の\u{200b}暗号化", "双重加密"],
-    ["New keys every 2\u{a0}min", "Nueva clave cada 2\u{a0}min", "2分ごとに\u{200b}新しい鍵", "每 2 分钟换密钥"],
+    ["New keys every 2\u{a0}min", "Nueva clave cada 2\u{a0}min", "2分ごとに\u{200b}新しい鍵", "每 2 分钟换\u{2060}密\u{2060}钥"],
     ["Nothing is stored", "Nada se guarda", "何も\u{200b}保存しない", "什么都不保存"],
     ["Extremely post-quantum privacy features", "Privacidad extremadamente poscuántica", "徹底した\u{200b}耐量子\u{200b}プライバシー機能", "极致的抗量子隐私保护"],
 
@@ -67,7 +68,7 @@ pub const WORDS: &[[&str; 4]] = &[
     ["Picture of a QR code", "Imagen de un código QR", "QRコードの画像", "二维码图片"],
 
     // ---- The invitation --------------------------------------------------------------------------
-    ["You’re invited to a video call.", "Te invitan a una videollamada.", "ビデオ通話への\u{200b}招待です。", "有人邀请你视频通话。"],
+    ["You’re invited to a video call.", "Te invitan a una videollamada.", "ビデオ通話への\u{200b}招待です。", "有人邀请你视\u{2060}频通话。"],
     ["It’s just the two of you.", "Solo dos personas.", "ふたりだけの通話です。", "只有你们两个人。"],
     ["There’s nothing to install.", "No hay que instalar nada.", "インストールは不要です。", "不用安装任何东西。"],
     ["Join with video", "Entrar con vídeo", "ビデオありで参加", "开视频加入"],
