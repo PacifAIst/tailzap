@@ -5,7 +5,7 @@ name: check
 
 on:
   push:
-    branches: [main]
+    branches: [main, lab]
   pull_request:
 
 permissions:
@@ -59,7 +59,7 @@ jobs:
   # The Android app on Android 17, in real calls with a browser on the same computer.
   phone:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 75
     env:
       IMAGE: system-images;android-37.2;google_apis;x86_64
       LAB_FOLDER: /tmp/lab
@@ -97,9 +97,12 @@ jobs:
           done
           adb install android/out/tailzap-*.apk
       # An emulated phone is slow, and other things on it get stuck. So it has a second chance.
-      - run: npm run phone || npm run phone
+      - run: |
+          bad=0
+          for i in 1 2 3; do echo "=== try $i"; npm run phone || bad=1; done
+          exit $bad
         working-directory: tests
-        timeout-minutes: 20
+        timeout-minutes: 45
       - if: always()
         uses: actions/upload-artifact@v4
         with:
