@@ -56,11 +56,19 @@ async function eventually(look, isGood, what, seconds = 25) {
   return assert.fail(`${what}: ${found}`);
 }
 
-/** The page inside the app. */
+/** The page inside the app that runs now. The one of an app that has just ended stays in the list for a moment. */
 async function inside() {
   const [phone] = await android.devices({ omitDriverInstall: true });
-  return (await phone.webView({ pkg: PACKAGE })).page();
+  const own = () => {
+    const app = Number(shell(`pidof ${PACKAGE} || true`));
+    return phone.webViews().find((view) => view.pkg() === PACKAGE && view.pid() === app);
+  };
+  return (await eventually(own, Boolean, "the page in the app", 60)).page();
 }
+
+/** Waits until the keys of the phone go to this window. */
+const inFront = (name) =>
+  eventually(() => shell("dumpsys window | grep mCurrentFocus || true"), (windows) => name.test(windows), "what is in front", 40);
 
 let server, browser, a, b, link, code;
 
@@ -206,9 +214,11 @@ test("the picture of a QR code goes to the app that the person chooses, and to n
   await b.click("[data-do=qr-copy]");
   await b.waitForFunction(() => document.querySelector("#qr-copy").textContent === "Copied", null, { timeout: 30_000 });
   await b.click("[data-do=qr-share]");
-  // Android's list of apps lies in front of ours.
-  await eventually(() => shell("dumpsys activity activities"), (all) => /(ResumedActivity|mFocusedApp)[^\n]*(Chooser|Resolver|intentresolver)/i.test(all), "what is in front", 40);
+  // Android's list of apps lies in front of ours, until the back key.
+  await inFront(/Chooser|Resolver/i);
+  await new Promise((done) => setTimeout(done, 1_000));
   pressKey("BACK");
+  await inFront(/tailzap/);
   const [name, ...others] = shell(`run-as ${PACKAGE} ls cache/shelf`).trim().split(/\s+/);
   assert.match(name, /^tailzap-[0-9a-f]+\.png$/);
   assert.deepEqual(others, [], "only the last one is kept");
@@ -242,7 +252,7 @@ test("the app scans QR codes, and only asks for the camera", async () => {
   await until(b, "home", 60_000);
   await b.click("[data-do=scan]:visible");
   /** The buttons of Android's question, with their names and places. */
-  const question = () => shell("uiautomator dump /sdcard/window.xml > /dev/null; cat /sdcard/window.xml");
+  const question = () => shell("rm -f /sdcard/window.xml; uiautomator dump /sdcard/window.xml > /dev/null 2>&1; cat /sdcard/window.xml 2> /dev/null || true");
   const seen = await eventually(question, (window) => /permission_allow_foreground_only_button/.test(window), "Android's question", 60);
   assert.match(seen, /take pictures/i);
   assert.doesNotMatch(seen, /record audio/i);
