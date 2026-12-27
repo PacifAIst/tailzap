@@ -7,7 +7,7 @@
 #
 #   cargo xtask web
 #   android/build.sh
-#       android/out/tailzap-0.3.2.apk
+#       android/out/tailzap-0.3.3.apk
 #
 # Needs ANDROID_HOME (with a build-tools and platforms;android-36) and a JDK, 17 or newer.
 #
@@ -23,7 +23,7 @@
 #
 #   KEYSTORE=tailzap.jks KEY_ALIAS=tailzap STORE_PASS=... android/build.sh
 #
-# For Google Play: BUNDLETOOL=/path/to/bundletool-all.jar also makes out/tailzap-0.3.2.aab. Play takes down apps
+# For Google Play: BUNDLETOOL=/path/to/bundletool-all.jar also makes out/tailzap-0.3.3.aab. Play takes down apps
 # that link to a page for donations, so both files come without that button then. This needs aapt2 as well.
 #
 # Only for our own tests: LAB=/path/to/certificate.pem makes an app that trusts the server with that
@@ -138,7 +138,9 @@ if [ -n "${BUNDLETOOL:-}" ]; then
     code $B/gen $B
     (cd $B/base && unzip -q ../linked.zip && mkdir manifest && mv AndroidManifest.xml manifest/ && cp ../dex/classes.dex dex/ && zip -q -r -X ../base.zip .)
     rm -f out/tailzap-"$NAME".aab
-    "${JDK}java" -jar "$BUNDLETOOL" build-bundle --modules=$B/base.zip --output=out/tailzap-"$NAME".aab
+    # Play would only bring the words in the language of the phone. But people can choose another one in the app.
+    echo '{ "optimizations": { "splitsConfig": { "splitDimension": [{ "value": "LANGUAGE", "negate": true }] } } }' > $B/config.json
+    "${JDK}java" -jar "$BUNDLETOOL" build-bundle --modules=$B/base.zip --config=$B/config.json --output=out/tailzap-"$NAME".aab
     "${JDK}jarsigner" -keystore "$KEYSTORE" -storepass:env STORE_PASS -sigalg SHA256withRSA -digestalg SHA-256 out/tailzap-"$NAME".aab "$KEY_ALIAS" > /dev/null
     ls -l out/tailzap-"$NAME".aab
 fi

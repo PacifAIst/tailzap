@@ -1648,7 +1648,7 @@ checksum = "b6f5e870be6c3b371b77fe0ee0bafb859fa4964b4404c27de1d380043c4dda20"
 
 [[package]]
 name = "tz-cipher"
-version = "0.3.2"
+version = "0.3.3"
 dependencies = [
  "getrandom",
  "js-sys",
@@ -1661,7 +1661,7 @@ dependencies = [
 
 [[package]]
 name = "tz-crypto"
-version = "0.3.2"
+version = "0.3.3"
 dependencies = [
  "base64ct",
  "chacha20poly1305",
@@ -1679,7 +1679,7 @@ dependencies = [
 
 [[package]]
 name = "tz-face"
-version = "0.3.2"
+version = "0.3.3"
 dependencies = [
  "js-sys",
  "serde_json",
@@ -1691,7 +1691,7 @@ dependencies = [
 
 [[package]]
 name = "tz-fx"
-version = "0.3.2"
+version = "0.3.3"
 dependencies = [
  "js-sys",
  "tz-wire",
@@ -1701,7 +1701,7 @@ dependencies = [
 
 [[package]]
 name = "tz-signal"
-version = "0.3.2"
+version = "0.3.3"
 dependencies = [
  "serde",
  "tz-wire",
@@ -1710,7 +1710,7 @@ dependencies = [
 
 [[package]]
 name = "tz-voice"
-version = "0.3.2"
+version = "0.3.3"
 dependencies = [
  "tz-wire",
  "wasm-bindgen",
@@ -1718,7 +1718,7 @@ dependencies = [
 
 [[package]]
 name = "tz-web"
-version = "0.3.2"
+version = "0.3.3"
 dependencies = [
  "futures-channel",
  "futures-util",
@@ -1736,7 +1736,7 @@ dependencies = [
 
 [[package]]
 name = "tz-wire"
-version = "0.3.2"
+version = "0.3.3"
 dependencies = [
  "proptest",
 ]
@@ -2075,7 +2075,7 @@ dependencies = [
 
 [[package]]
 name = "xtask"
-version = "0.3.2"
+version = "0.3.3"
 dependencies = [
  "serde_json",
  "wasm-bindgen-cli-support",
