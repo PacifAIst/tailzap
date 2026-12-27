@@ -47,7 +47,7 @@ async function speaks(page, name) {
   const all = await words(page);
   assert.ok(all.length > 200, `${all.length} texts`);
   // Two words in our letters are never Japanese or Chinese, except for these names.
-  const plain = (text) => text.replace(/Android System WebView|Manuel Herrador Muñoz/, "");
+  const plain = (text) => text.replace(/Android System WebView|Manuel Herrador Muñoz|Google Play/, "");
   const left = all.filter((text) => /[a-z]{2,} [a-z]{2,}/i.test(plain(text)));
   if (name === "es") {
     const english = /\b(the|your|you|they|this|with|call|link|picture|nobody)\b/i;
@@ -151,13 +151,14 @@ test("nobody has to scroll on the start page, on any screen and in any language"
           across: scrollWidth - innerWidth,
           down: scrollHeight - innerHeight,
           squares: seen("#home .badges li").length,
+          play: seen("#home .play").map((one) => getComputedStyle(one).backgroundImage.match(/\w+(?=\.svg)/)[0]),
           // A word that is too long would run out of its square.
           cut: seen("#home .badges li").filter((one) => one.scrollWidth > one.clientWidth).map((one) => one.textContent),
-          outside: seen(".top button, .top a, #home button").filter((one) => !inside(one)).map((one) => one.textContent),
-          low: seen(".top a, #home button").filter((one) => one.offsetHeight < 34).map((one) => one.textContent),
+          outside: seen(".top button, .top a, #home button, #home a").filter((one) => !inside(one)).map((one) => one.textContent),
+          low: seen(".top a, #home button, #home a").filter((one) => one.offsetHeight < 34).map((one) => one.textContent),
         };
       });
-      assert.deepEqual(look, { across: 0, down: 0, squares: 12, cut: [], outside: [], low: [] }, `${width} by ${height}, ${name}`);
+      assert.deepEqual(look, { across: 0, down: 0, squares: 12, play: [name], cut: [], outside: [], low: [] }, `${width} by ${height}, ${name}`);
     }
     await close(page);
   }

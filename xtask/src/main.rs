@@ -221,6 +221,7 @@ mod tests {
             let file = root.join(name);
             if !KINDS.contains(&kind)
                 || name.ends_with("pull_request_template.md")
+                || name.starts_with("web/play/")
                 || !file.exists()
             {
                 continue;

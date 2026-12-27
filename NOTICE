@@ -36,6 +36,11 @@ web/fonts
     ZCOOL KuaiLe         Copyright 2018 The ZCOOL KuaiLe Project Authors
     SIL Open Font License 1.1, see web/fonts/LICENSE.txt
 
+web/play
+    The badges of Google Play, by Google LLC, unchanged except for their thin outline. They are not under the
+    AGPL: https://play.google.com/intl/en_us/badges/
+    Google Play and the Google Play logo are trademarks of Google LLC.
+
 crates/tz-face/models/*.tflite, and the points in crates/tz-face/src/average.rs
     Copyright 2020 The MediaPipe Authors
     Apache License 2.0, see crates/tz-face/models/LICENSE

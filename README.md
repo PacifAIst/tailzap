@@ -12,6 +12,10 @@
 </p>
 
 <p align="center">
+  <a href="https://play.google.com/store/apps/details?id=io.github.pacifaist.tailzap"><img src="web/play/en.svg" alt="Get it on Google Play" height="60"></a>
+</p>
+
+<p align="center">
   <a href="https://whydonate.com/fundraising/support-100-free-open-source-github-repositories"><img src="assets/donate.png" alt="Donate" height="60"></a>
 </p>
 
@@ -90,6 +94,8 @@ Then open your domain in the Cloudflare dashboard, and under **SSL/TLS > Edge Ce
 
 ## The Android app
 
+[Get it on Google Play](https://play.google.com/store/apps/details?id=io.github.pacifaist.tailzap), or build it yourself.
+
 An APK of 2 MB for Android 10 and newer. It looks the same as in the browser, and people with the app and people without it can call each other. This is different:
 
 - The whole page is inside the app, so no server can hand out a changed one.
@@ -164,7 +170,7 @@ tailzap is free software under the [AGPL-3.0](LICENSE). You may use, change and 
 - **Other terms.** If that doesn't suit you, for example because you want to build tailzap into a product whose code stays closed, [ask me](https://github.com/PacifAIst) for another licence.
 - **The name and the logo** are not part of the licence. A changed version needs its own. You may always say that it is based on tailzap.
 - **Contributions** are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) says how, and that you agree to a [short agreement](CLA.md). You keep your copyright.
-- **Parts by other people**, such as the typefaces and Google's networks, are listed in [NOTICE](NOTICE) with their licences.
+- **Parts by other people**, such as the typefaces and Google's networks, are listed in [NOTICE](NOTICE) with their licences. Google Play and the Google Play logo are trademarks of Google LLC.
 
 <p align="center">
   Made with ❤️ by Manuel Herrador Muñoz (PacifAIst)<br><br>

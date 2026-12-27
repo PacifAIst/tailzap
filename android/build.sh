@@ -74,7 +74,7 @@ export STORE_PASS
 
 # The page goes into the app as it is.
 cp -R ../dist $W/assets/web
-rm -rf $W/assets/web/.well-known
+rm -rf $W/assets/web/.well-known $W/assets/web/play
 if [ -n "${BUNDLETOOL:-}" ]; then
     sed -i.old 's|<a class="donate"[^>]*>.*Donate</a>||' $W/assets/web/index.html && rm $W/assets/web/index.html.old
     if grep -qi 'whydonate' $W/assets/web/index.html; then echo "There is still a link for donations" >&2; exit 1; fi

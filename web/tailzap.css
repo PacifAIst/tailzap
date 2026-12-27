@@ -23,7 +23,7 @@
   --pop: "Mochiy Pop One", "M PLUS Rounded", system-ui, sans-serif;
   --text: "M PLUS Rounded", system-ui, sans-serif;
   /* The unit of the pages with words. In a small window it gets smaller, so that nobody has to scroll. */
-  --u: clamp(.82px, min(100vw / 390, 100dvh / 700), 1.08px);
+  --u: clamp(.82px, min(100vw / 390, 100dvh / 768), 1.08px);
   --edge: max(22px, env(safe-area-inset-left));
   /* The bars of the phone. Our app tells how high they are, because Android doesn't always. */
   --top: max(18px, 8px + max(env(safe-area-inset-top), var(--bar-top, 0px)));
@@ -149,6 +149,11 @@ main > section, .top, .tail, .frame, .deck, #call { display: none; }
 .others { display: flex; flex-wrap: wrap; column-gap: calc(18 * var(--u)); margin-top: calc(5 * var(--u)); }
 .others .link { display: flex !important; align-items: center; gap: calc(6 * var(--u)); }
 .others svg { width: calc(18 * var(--u)); height: calc(18 * var(--u)); flex: none; fill: none; stroke: var(--zap); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+/* The app has no badge, and so more space */
+@media (max-width: 759px) { :root:has([data-app]) { --u: clamp(.82px, min(100vw / 390, 100dvh / 700), 1.08px); } }
+/* Google's own badge, in the language of the page. It may not be changed, and needs a quarter of its height around it. */
+.play { height: max(40px, calc(42 * var(--u))); aspect-ratio: 239 / 70.9; align-self: center; margin: calc(5 * var(--u)) 0; background: url("play/en.svg") center / contain no-repeat; }
+.play:lang(es) { background-image: url("play/es.svg"); } .play:lang(ja) { background-image: url("play/ja.svg"); } .play:lang(zh) { background-image: url("play/zh.svg"); }
 /* Squares with what everybody should know at once */
 .badges { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: calc(6 * var(--u)); max-width: calc(460 * var(--u)); margin-top: calc(9 * var(--u)); }
 .badges li {

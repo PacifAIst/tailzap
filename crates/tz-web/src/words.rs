@@ -26,6 +26,12 @@ pub const WORDS: &[[&str; 4]] = &[
     ["Start without video", "Iniciar sin vídeo", "ビデオなしで始める", "不开视频开始"],
     ["I have a link", "Tengo un enlace", "リンクがある", "我有链接"],
     ["I have a QR code", "Tengo un código QR", "QRコードがある", "我有二维码"],
+    [
+        "Get it on Google Play",
+        "Descargar en Google Play",
+        "Google Playで手に入れよう",
+        "去Google Play商店下载",
+    ],
     ["In short", "En resumen", "特長", "特点"],
     ["No account", "Sin cuenta", "アカウント\u{200b}不要", "无需账号"],
     ["No email", "Sin correo", "メール\u{200b}不要", "无需邮箱"],
