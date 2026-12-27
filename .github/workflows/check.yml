@@ -157,13 +157,13 @@ jobs:
       - uses: actions/checkout@v5
       - run: rustup toolchain install
       - run: cargo xtask pack
-      # Links to tailzap.com may open in the app that is signed with this key.
+      # Links to tailzap.com may open in the app: from GitHub, then from Google Play.
       - run: |
           mkdir ready/page/.well-known
           cat > ready/page/.well-known/assetlinks.json <<'END'
           [{
             "relation": ["delegate_permission/common.handle_all_urls"],
-            "target": { "namespace": "android_app", "package_name": "io.github.pacifaist.tailzap", "sha256_cert_fingerprints": ["B4:D4:5E:A4:37:56:73:EF:23:DA:BD:9B:9F:5E:C9:C5:91:7A:7C:5D:F3:2D:9A:2C:CE:78:0E:E2:0E:54:5B:FF"] }
+            "target": { "namespace": "android_app", "package_name": "io.github.pacifaist.tailzap", "sha256_cert_fingerprints": ["B4:D4:5E:A4:37:56:73:EF:23:DA:BD:9B:9F:5E:C9:C5:91:7A:7C:5D:F3:2D:9A:2C:CE:78:0E:E2:0E:54:5B:FF", "F1:1C:92:B9:B2:9A:8D:29:E6:E3:15:B4:20:67:68:F2:A1:EF:1E:27:B3:6C:AA:2D:7F:6D:3C:39:16:6C:F1:58"] }
           }]
           END
       - name: Put it online

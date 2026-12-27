@@ -340,7 +340,7 @@ test("someone who likes less motion gets still pictures, and they are gone after
   const { b } = await meet(a, open);
   await b.click("#splash");
   await b.click("#calm");
-  assert.equal(await b.getAttribute("#calm", "aria-pressed"), "true");
+  await b.waitForSelector(`#calm[aria-pressed="true"]`);
   await b.click("#splash");
   await a.waitForTimeout(3_000);
   await splash(a, 3);

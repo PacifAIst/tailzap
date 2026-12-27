@@ -100,7 +100,7 @@ test("four voices, and the own one again", async () => {
   const choose = async (voice) => {
     await a.click(`#voice-${voice}`);
     await a.waitForFunction(() => !document.querySelector("#voices-note").textContent.startsWith("Loading"));
-    assert.equal(await a.getAttribute(`#voice-${voice}`, "aria-pressed"), "true");
+    await a.waitForSelector(`#voice-${voice}[aria-pressed="true"]`);
     await a.waitForTimeout(1_200);
     return listen(b);
   };

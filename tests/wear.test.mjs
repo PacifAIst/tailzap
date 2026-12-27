@@ -97,7 +97,7 @@ test("a hat follows the head, on the other person's screen too", async () => {
   await hatIsOff(b, "there is no hat yet");
   await openCloset(a);
   await a.click(`#wear-${HAT}`);
-  assert.equal(await a.getAttribute(`#wear-${HAT}`, "aria-pressed"), "true");
+  await a.waitForSelector(`#wear-${HAT}[aria-pressed="true"]`);
   await hatIsOn(b);
   await a.waitForTimeout(800);
   const first = await look(b, "blue");
@@ -225,7 +225,7 @@ test("all eight backgrounds hide the wall and leave the person", async () => {
   const seen = new Set();
   for (let place = 0; place < 8; place++) {
     await a.click(`#place-${place}`);
-    assert.equal(await a.getAttribute(`#place-${place}`, "aria-pressed"), "true");
+    await a.waitForSelector(`#place-${place}[aria-pressed="true"]`);
     // A soft background keeps the colour of the wall, but not its edges.
     if (place > 0) await wait(b, "wall", `background ${place} hides the wall`, ({ share }) => share < 0.004);
     await b.waitForTimeout(1_000);
@@ -381,7 +381,7 @@ test("nothing is loaded until someone wants it, and a call works without it", as
   await a.click("#wear");
   await a.waitForFunction(() => document.querySelector("#closet-note").textContent.startsWith("This did not load"));
   await a.click(`#wear-${HAT}`);
-  assert.equal(await a.getAttribute(`#wear-${HAT}`, "aria-pressed"), "false");
+  await a.waitForSelector(`#wear-${HAT}[aria-pressed="false"]`);
   await flowing(b);
   assert.ok((await arrived(b)).decoded > 0);
   await close(a, b);
