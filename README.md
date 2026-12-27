@@ -7,7 +7,8 @@
 
 <p align="center">
   <strong>Video calls for two.</strong><br>
-  Send a link. They tap it. You see each other.
+  Send a link. They tap it. You see each other.<br><br>
+  <a href="https://tailzap.com"><strong>tailzap.com</strong></a>
 </p>
 
 <p align="center">
