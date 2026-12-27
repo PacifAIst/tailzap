@@ -364,6 +364,7 @@ pub const WORDS: &[[&str; 4]] = &[
     ["Talk as long and as often as you like. A single file can have up to 1 GB.", "Habla todo el tiempo y todas las veces que quieras. Cada archivo puede tener hasta 1 GB.", "通話の時間も回数も自由です。ファイルはひとつ1 GBまで送れます。", "想聊多久、聊多少次都可以。单个文件最大 1 GB。"],
     ["Nobody outside the project has reviewed the encryption yet.", "Nadie de fuera del proyecto ha revisado aún el cifrado.", "この暗号化は、まだ外部の人による検証を受けていません。", "项目以外还没有人审查过这套加密。"],
     ["Free software under the AGPL-3.0, without any warranty.", "Software libre con licencia AGPL-3.0, sin ninguna garantía.", "AGPL-3.0で公開されている自由ソフトウェアです。保証はありません。", "依据 AGPL-3.0 发布的自由软件，不提供任何担保。"],
+    ["Privacy policy", "Política de privacidad", "プライバシーポリシー", "隐私政策"],
     ["Parts by other people", "Partes de otras personas", "ほかの人が作った部分", "其他人制作的部分"],
     ["Read the source code", "Leer el código fuente", "ソースコードを読む", "阅读源代码"],
 ];

@@ -145,7 +145,7 @@ jobs:
           path: android/out/*.png
           if-no-files-found: ignore
 
-  # What has passed everything above goes to https://tailzap.com. This needs the secret CLOUDFLARE_API_TOKEN.
+  # What has passed everything above goes to https://tailzap.com. This needs the secret TAILZAP_TOKEN.
   # Copies of this project don't have it, and leave this out.
   deploy:
     needs: [rust, calls, older-browsers, phone, app]
@@ -169,12 +169,12 @@ jobs:
       - name: Put it online
         working-directory: ready
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.TAILZAP_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: 0966f28b67649a4faf7f095b3ced5771
           WRANGLER_SEND_METRICS: "false"
         run: |
           if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
-            echo "::warning::Not online yet: the secret CLOUDFLARE_API_TOKEN is missing."
+            echo "::warning::Not online yet: the secret TAILZAP_TOKEN is missing."
             exit 0
           fi
           npx --yes wrangler@4.177.0 deploy

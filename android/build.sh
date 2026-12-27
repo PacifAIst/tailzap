@@ -7,7 +7,7 @@
 #
 #   cargo xtask web
 #   android/build.sh
-#       android/out/tailzap-0.3.0.apk
+#       android/out/tailzap-0.3.1.apk
 #
 # Needs ANDROID_HOME (with a build-tools and platforms;android-36) and a JDK, 17 or newer.
 #
@@ -22,6 +22,9 @@
 # an update that has the same key as the app before. So for everybody else, use your own and keep it safe:
 #
 #   KEYSTORE=tailzap.jks KEY_ALIAS=tailzap STORE_PASS=... android/build.sh
+#
+# For Google Play: BUNDLETOOL=/path/to/bundletool-all.jar also makes out/tailzap-0.3.1.aab. Play takes down apps
+# that link to a page for donations, so both files come without that button then. This needs aapt2 as well.
 #
 # Only for our own tests: LAB=/path/to/certificate.pem makes an app that trusts the server with that
 # certificate, and that lets a computer look inside. Never give such an app to anybody.
@@ -72,6 +75,10 @@ export STORE_PASS
 # The page goes into the app as it is.
 cp -R ../dist $W/assets/web
 rm -rf $W/assets/web/.well-known
+if [ -n "${BUNDLETOOL:-}" ]; then
+    sed -i.old 's|<a class="donate"[^>]*>.*Donate</a>||' $W/assets/web/index.html && rm $W/assets/web/index.html.old
+    if grep -qi 'whydonate' $W/assets/web/index.html; then echo "There is still a link for donations" >&2; exit 1; fi
+fi
 cp -R res/. $W/res
 cp AndroidManifest.xml $W/AndroidManifest.xml
 if [ -n "$SERVER" ]; then
@@ -117,6 +124,19 @@ touch -t 198001010000 $W/dex/classes.dex
     --v1-signing-enabled false --v2-signing-enabled true --v3-signing-enabled true --v4-signing-enabled false \
     --out out/tailzap-"$NAME".apk $W/aligned.apk
 "$APKSIGNER" verify --min-sdk-version $MIN out/tailzap-"$NAME".apk
+
+if [ -n "${BUNDLETOOL:-}" ]; then
+    B=$W/bundle
+    mkdir -p $B/base/dex
+    "${AAPT2:-$TOOLS/aapt2}" compile --dir $W/res -o $B/res.zip
+    "${AAPT2:-$TOOLS/aapt2}" link --proto-format -o $B/linked.zip -I "$TOOL_JAR" --manifest $W/AndroidManifest.xml -A $W/assets \
+        --version-code "$CODE" --version-name "$NAME" --min-sdk-version $MIN --target-sdk-version $TARGET --auto-add-overlay $B/res.zip
+    (cd $B/base && unzip -q ../linked.zip && mkdir manifest && mv AndroidManifest.xml manifest/ && cp ../../dex/classes.dex dex/ && zip -q -r -X ../base.zip .)
+    rm -f out/tailzap-"$NAME".aab
+    "${JDK}java" -jar "$BUNDLETOOL" build-bundle --modules=$B/base.zip --output=out/tailzap-"$NAME".aab
+    "${JDK}jarsigner" -keystore "$KEYSTORE" -storepass:env STORE_PASS -sigalg SHA256withRSA -digestalg SHA-256 out/tailzap-"$NAME".aab "$KEY_ALIAS" > /dev/null
+    ls -l out/tailzap-"$NAME".aab
+fi
 
 if [ -n "$SERVER" ]; then
     PRINT=$("${JDK}keytool" -list -v -keystore "$KEYSTORE" -alias "$KEY_ALIAS" -storepass:env STORE_PASS 2>/dev/null | sed -n 's/.*SHA256: //p' | head -1)

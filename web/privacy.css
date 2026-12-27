@@ -1,0 +1,11 @@
+/* Copyright (C) 2026 Manuel Herrador Muñoz
+   SPDX-License-Identifier: AGPL-3.0-only */
+body { margin: 0 auto; max-width: 42rem; padding: 24px 20px 60px; font: 17px/1.6 system-ui, sans-serif; color: #111; background: #fff; }
+nav { display: flex; flex-wrap: wrap; gap: 8px 18px; }
+a { color: #1a27c4; }
+h1 { margin: 40px 0 8px; font-size: 30px; line-height: 1.2; color: #1a27c4; }
+h2 { margin: 24px 0 4px; font-size: 19px; }
+p { margin: 0; }
+section { scroll-margin-top: 12px; }
+section + section { margin-top: 48px; border-top: 1px solid #ccc; }
+.date { margin-top: 24px; color: #555; }
