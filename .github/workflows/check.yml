@@ -78,6 +78,11 @@ jobs:
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
           echo "ANDROID_AVD_HOME=$HOME/avd" >> "$GITHUB_ENV"
           mkdir -p "$HOME/avd"
+      - name: Get the tool that Google Play uses
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/bundletool.jar" https://github.com/google/bundletool/releases/download/1.18.1/bundletool-all-1.18.1.jar
+          echo "675786493983787ffa11550bdb7c0715679a44e1643f3ff980a529e9c822595c  $RUNNER_TEMP/bundletool.jar" | sha256sum --check
+          echo "BUNDLETOOL=$RUNNER_TEMP/bundletool.jar" >> "$GITHUB_ENV"
       - name: Build an app that trusts this computer
         run: |
           android/test/certificate.sh $LAB_FOLDER
@@ -95,7 +100,8 @@ jobs:
             kill -0 $! || { cat $LAB_FOLDER/emulator.log; exit 1; }
             sleep 3
           done
-          adb install android/out/tailzap-*.apk
+          # Real calls with the very app that Google Play makes from the bundle.
+          android/test/play.sh
       # An emulated phone is slow, and other things on it get stuck. So it has a second chance.
       - run: npm run phone || npm run phone
         working-directory: tests
@@ -125,6 +131,12 @@ jobs:
         with:
           name: apk
           path: android/out/*.apk
+      - name: Get the tool that Google Play uses
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/bundletool.jar" https://github.com/google/bundletool/releases/download/1.18.1/bundletool-all-1.18.1.jar
+          echo "675786493983787ffa11550bdb7c0715679a44e1643f3ff980a529e9c822595c  $RUNNER_TEMP/bundletool.jar" | sha256sum --check
+          echo "BUNDLETOOL=$RUNNER_TEMP/bundletool.jar" >> "$GITHUB_ENV"
+      - run: android/build.sh
       - name: Let the emulator use KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules

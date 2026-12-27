@@ -7,7 +7,7 @@
 #
 #   cargo xtask web
 #   android/build.sh
-#       android/out/tailzap-0.3.1.apk
+#       android/out/tailzap-0.3.2.apk
 #
 # Needs ANDROID_HOME (with a build-tools and platforms;android-36) and a JDK, 17 or newer.
 #
@@ -23,7 +23,7 @@
 #
 #   KEYSTORE=tailzap.jks KEY_ALIAS=tailzap STORE_PASS=... android/build.sh
 #
-# For Google Play: BUNDLETOOL=/path/to/bundletool-all.jar also makes out/tailzap-0.3.1.aab. Play takes down apps
+# For Google Play: BUNDLETOOL=/path/to/bundletool-all.jar also makes out/tailzap-0.3.2.aab. Play takes down apps
 # that link to a page for donations, so both files come without that button then. This needs aapt2 as well.
 #
 # Only for our own tests: LAB=/path/to/certificate.pem makes an app that trusts the server with that
@@ -58,7 +58,7 @@ JDK=${JAVA_HOME:+$JAVA_HOME/bin/}
 
 W=out/work
 rm -rf $W
-mkdir -p $W/gen $W/classes $W/dex $W/res $W/assets
+mkdir -p $W/gen $W/res $W/assets
 
 if [ -z "${KEYSTORE:-}" ]; then
     KEYSTORE=out/throwaway.jks KEY_ALIAS=throwaway STORE_PASS=throwaway
@@ -104,20 +104,24 @@ fi
 "$AAPT" package -f -F $W/unaligned.apk -M $W/AndroidManifest.xml -S $W/res -A $W/assets -I "$TOOL_JAR" -J $W/gen \
     --version-code "$CODE" --version-name "$NAME" --min-sdk-version $MIN --target-sdk-version $TARGET
 
-# Code.
-find java $W/gen -name '*.java' | sort > $W/sources
-"${JDK}javac" -Xlint:all,-options,-classfile,-serial -encoding UTF-8 -source 8 -target 8 -bootclasspath "$ANDROID_JAR" -d $W/classes @$W/sources
-# The numbers in R are already inside the code that uses them.
-rm $W/classes/$(echo $PACKAGE | tr . /)/R*.class
-if [ -n "${DX:-}" ]; then
-    "$DX" --dex --min-sdk-version=$MIN --output=$W/dex/classes.dex $W/classes
-else
-    find $W/classes -name '*.class' | sort > $W/compiled
-    "$D8" --release --min-api $MIN --lib "$TOOL_JAR" --output $W/dex @$W/compiled
-fi
+# Code. $1 has the numbers of the resources, and they end up inside the code. aapt and aapt2 count
+# differently, so code that was made with the numbers of one crashes with the resources of the other.
+code() {
+    mkdir -p $2/classes $2/dex
+    find java "$1" -name '*.java' | sort > $2/sources
+    "${JDK}javac" -Xlint:all,-options,-classfile,-serial -encoding UTF-8 -source 8 -target 8 -bootclasspath "$ANDROID_JAR" -d $2/classes @$2/sources
+    rm $2/classes/$(echo $PACKAGE | tr . /)/R*.class
+    if [ -n "${DX:-}" ]; then
+        "$DX" --dex --min-sdk-version=$MIN --output=$2/dex/classes.dex $2/classes
+    else
+        find $2/classes -name '*.class' | sort > $2/compiled
+        "$D8" --release --min-api $MIN --lib "$TOOL_JAR" --output $2/dex @$2/compiled
+    fi
+    touch -t 198001010000 $2/dex/classes.dex
+}
+code $W/gen $W
 
 # Package, align, sign.
-touch -t 198001010000 $W/dex/classes.dex
 (cd $W/dex && zip -q -X -9 ../unaligned.apk classes.dex)
 "$ZIPALIGN" -f 4 $W/unaligned.apk $W/aligned.apk
 "$APKSIGNER" sign --ks "$KEYSTORE" --ks-key-alias "$KEY_ALIAS" --ks-pass env:STORE_PASS --min-sdk-version $MIN \
@@ -127,11 +131,12 @@ touch -t 198001010000 $W/dex/classes.dex
 
 if [ -n "${BUNDLETOOL:-}" ]; then
     B=$W/bundle
-    mkdir -p $B/base/dex
+    mkdir -p $B/base/dex $B/gen
     "${AAPT2:-$TOOLS/aapt2}" compile --dir $W/res -o $B/res.zip
-    "${AAPT2:-$TOOLS/aapt2}" link --proto-format -o $B/linked.zip -I "$TOOL_JAR" --manifest $W/AndroidManifest.xml -A $W/assets \
+    "${AAPT2:-$TOOLS/aapt2}" link --proto-format -o $B/linked.zip -I "$TOOL_JAR" --manifest $W/AndroidManifest.xml -A $W/assets --java $B/gen \
         --version-code "$CODE" --version-name "$NAME" --min-sdk-version $MIN --target-sdk-version $TARGET --auto-add-overlay $B/res.zip
-    (cd $B/base && unzip -q ../linked.zip && mkdir manifest && mv AndroidManifest.xml manifest/ && cp ../../dex/classes.dex dex/ && zip -q -r -X ../base.zip .)
+    code $B/gen $B
+    (cd $B/base && unzip -q ../linked.zip && mkdir manifest && mv AndroidManifest.xml manifest/ && cp ../dex/classes.dex dex/ && zip -q -r -X ../base.zip .)
     rm -f out/tailzap-"$NAME".aab
     "${JDK}java" -jar "$BUNDLETOOL" build-bundle --modules=$B/base.zip --output=out/tailzap-"$NAME".aab
     "${JDK}jarsigner" -keystore "$KEYSTORE" -storepass:env STORE_PASS -sigalg SHA256withRSA -digestalg SHA-256 out/tailzap-"$NAME".aab "$KEY_ALIAS" > /dev/null
