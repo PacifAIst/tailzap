@@ -497,6 +497,7 @@ dialog label { display: block; margin-top: 14px; font-weight: 800; font-size: 16
 dialog input:not([type="checkbox"]) { display: block; width: 100%; margin-top: 5px; height: 48px; border: 2px solid #000; border-radius: 15px; padding: 0 14px; font-weight: 500; font-size: 17px; }
 dialog .check { display: flex; gap: 10px; align-items: center; font-weight: 500; font-size: 17px; line-height: 1.35; }
 dialog .check input { width: 24px; height: 24px; accent-color: var(--field); flex: none; margin: 0; }
+dialog .advice { margin-top: 18px; padding: 13px 16px; border-radius: 16px; background: #e6e9ff; font-size: 16px; } .advice a { font-weight: 800; color: var(--field); }
 dialog .row { display: flex; gap: 12px; align-items: end; } dialog .row > label { flex: 1; min-width: 0; }
 dialog .test { align-items: center; margin-top: 14px; }
 .answers { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; margin-top: 22px; }

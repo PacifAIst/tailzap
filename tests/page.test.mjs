@@ -71,6 +71,10 @@ test("one click changes the language of everything, and the page remembers it", 
     if (name !== "en") await speaks(a, name);
   }
   assert.deepEqual(await words(a), english, "nothing gets lost on the way");
+  await a.click(".top [data-do=settings]");
+  assert.equal(await a.textContent("#settings .advice a"), "ExpressTURN");
+  assert.ok(await a.isVisible("#settings .advice"), "how to get a TURN server for free");
+  await a.click("#settings [data-do=close]");
   await speak(a, "ja");
   assert.equal(await a.title(), "tailzap：ふたりのビデオ通話");
   await a.reload();

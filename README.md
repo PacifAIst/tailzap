@@ -66,7 +66,7 @@ During a call, the lock in the corner shows which key is in use and when the nex
 - **Four voices**: high, deep, robot and echo.
 - **A chat with emoji and files** of up to 1 GB. Films and songs play right there, and links to YouTube come with their picture.
 - **A call that repairs itself** when you walk out of the Wi-Fi. In our lab that takes about 6 seconds.
-- **Your own TURN server**, if your network blocks direct calls or you want to hide your IP address.
+- **Your own TURN server**, if your network blocks direct calls or you want to hide your IP address. We tried [ExpressTURN](https://www.expressturn.com/), and it works: 1,000 GB a month for free, without a credit card.
 
 ## Your own server
 

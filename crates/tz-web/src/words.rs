@@ -301,6 +301,8 @@ pub const WORDS: &[[&str; 4]] = &[
     // ---- The connection settings -----------------------------------------------------------------
     ["You only need these if direct calls don’t work on your network, or if you want to hide your IP address from the other person.", "Solo los necesitas si las llamadas directas no funcionan en tu red, o si quieres ocultar tu dirección IP a la otra persona.", "必要なのは、お使いのネットワークで直接の通話ができないときや、相手にIPアドレスを知られたくないときだけです。", "只有在你的网络不能直接通话，或你不想让对方知道你的 IP 地址时，才需要这些设置。"],
     ["STUN server", "Servidor STUN", "STUNサーバー", "STUN 服务器"],
+    ["We recommend", "Recomendamos", "おすすめは", "我们推荐"],
+    [". We tried it, and it works. Its free plan gives 1,000 GB a month, without a credit card. Sign up there, and copy address, user and password into the fields.", ". Lo hemos probado y funciona. Su plan gratuito da 1000 GB al mes, sin tarjeta de crédito. Regístrate allí y copia la dirección, el usuario y la contraseña en los campos.", "です。実際に試して、動作を確認しました。無料プランは月1,000 GBまでで、クレジットカードは不要です。登録して、アドレス、ユーザー名、パスワードを入力欄に写してください。", "。我们试过，可以用。免费套餐每月 1,000 GB，无需信用卡。在那里注册，把地址、用户名和密码填到下面。"],
     ["Your TURN server", "Tu servidor TURN", "自分のTURNサーバー", "你的 TURN 服务器"],
     ["Username", "Usuario", "ユーザー名", "用户名"],
     ["Password", "Contraseña", "パスワード", "密码"],

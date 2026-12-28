@@ -259,7 +259,8 @@ mod tests {
     const PAGE: &str = include_str!("../../../web/index.html");
 
     /// Texts of the page that are the same in every language, or that the code replaces.
-    const SAME: [&str; 13] = [
+    const SAME: [&str; 14] = [
+        "ExpressTURN",
         "tailzap",
         "© 2026 Manuel Herrador Muñoz.",
         "English",
